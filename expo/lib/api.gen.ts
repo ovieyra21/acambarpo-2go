@@ -19,7 +19,8 @@ interface EnumShape {
 function _knownEnums(value: unknown, shape: EnumShape): unknown {
   if (shape.enum) return shape.enum.includes(value) ? value : UNKNOWN_ENUM_VALUE;
   if (shape.anyOf) {
-    const branch = shape.anyOf[value === null ? "null" : Array.isArray(value) ? "array" : typeof value];
+    const branch =
+      shape.anyOf[value === null ? "null" : Array.isArray(value) ? "array" : typeof value];
     return branch ? _knownEnums(value, branch) : value;
   }
   if (Array.isArray(value)) {
@@ -29,7 +30,8 @@ function _knownEnums(value: unknown, shape: EnumShape): unknown {
   if (value !== null && typeof value === "object" && shape.props) {
     const record = value as Record<string, unknown>;
     for (const [key, prop] of Object.entries(shape.props)) {
-      if (Object.prototype.hasOwnProperty.call(record, key)) record[key] = _knownEnums(record[key], prop);
+      if (Object.prototype.hasOwnProperty.call(record, key))
+        record[key] = _knownEnums(record[key], prop);
     }
   }
   return value;
@@ -64,7 +66,17 @@ export interface AssignOrderOutput {
 }
 export function assignOrder(input: AssignOrderInput): Promise<AssignOrderOutput> {
   const { id, ...rest } = input;
-  return api.post<AssignOrderOutput>(`/api/public/orders/${encodeURIComponent(String(id))}/assign`, rest).then((data) => _knownEnums(data, {"props":{"kind":{"enum":["mandado","local"]},"status":{"enum":["recibido","preparando","en_camino","entregado","cancelado"]}}}) as AssignOrderOutput);
+  return api
+    .post<AssignOrderOutput>(`/api/public/orders/${encodeURIComponent(String(id))}/assign`, rest)
+    .then(
+      (data) =>
+        _knownEnums(data, {
+          props: {
+            kind: { enum: ["mandado", "local"] },
+            status: { enum: ["recibido", "preparando", "en_camino", "entregado", "cancelado"] },
+          },
+        }) as AssignOrderOutput,
+    );
 }
 
 export interface CreateOrderInput {
@@ -105,7 +117,17 @@ export interface CreateOrderOutput {
   mine: boolean;
 }
 export function createOrder(input: CreateOrderInput): Promise<CreateOrderOutput> {
-  return api.post<CreateOrderOutput>(`/api/public/orders`, input).then((data) => _knownEnums(data, {"props":{"kind":{"enum":["mandado","local"]},"status":{"enum":["recibido","preparando","en_camino","entregado","cancelado"]}}}) as CreateOrderOutput);
+  return api
+    .post<CreateOrderOutput>(`/api/public/orders`, input)
+    .then(
+      (data) =>
+        _knownEnums(data, {
+          props: {
+            kind: { enum: ["mandado", "local"] },
+            status: { enum: ["recibido", "preparando", "en_camino", "entregado", "cancelado"] },
+          },
+        }) as CreateOrderOutput,
+    );
 }
 
 export interface DeleteAccountOutput {
@@ -170,7 +192,25 @@ export interface ListOrdersOutput {
   }[];
 }
 export function listOrders(): Promise<ListOrdersOutput> {
-  return api.get<ListOrdersOutput>(`/api/public/orders`).then((data) => _knownEnums(data, {"props":{"orders":{"items":{"props":{"kind":{"enum":["mandado","local"]},"status":{"enum":["recibido","preparando","en_camino","entregado","cancelado"]}}}}}}) as ListOrdersOutput);
+  return api
+    .get<ListOrdersOutput>(`/api/public/orders`)
+    .then(
+      (data) =>
+        _knownEnums(data, {
+          props: {
+            orders: {
+              items: {
+                props: {
+                  kind: { enum: ["mandado", "local"] },
+                  status: {
+                    enum: ["recibido", "preparando", "en_camino", "entregado", "cancelado"],
+                  },
+                },
+              },
+            },
+          },
+        }) as ListOrdersOutput,
+    );
 }
 
 export interface ListRepartidoresOutput {
@@ -212,7 +252,17 @@ export interface OrderActionOutput {
 }
 export function orderAction(input: OrderActionInput): Promise<OrderActionOutput> {
   const { id, ...rest } = input;
-  return api.post<OrderActionOutput>(`/api/public/orders/${encodeURIComponent(String(id))}/action`, rest).then((data) => _knownEnums(data, {"props":{"kind":{"enum":["mandado","local"]},"status":{"enum":["recibido","preparando","en_camino","entregado","cancelado"]}}}) as OrderActionOutput);
+  return api
+    .post<OrderActionOutput>(`/api/public/orders/${encodeURIComponent(String(id))}/action`, rest)
+    .then(
+      (data) =>
+        _knownEnums(data, {
+          props: {
+            kind: { enum: ["mandado", "local"] },
+            status: { enum: ["recibido", "preparando", "en_camino", "entregado", "cancelado"] },
+          },
+        }) as OrderActionOutput,
+    );
 }
 
 export interface UpdateMeInput {

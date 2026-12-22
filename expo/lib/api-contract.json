@@ -23,10 +23,7 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
-        "required": [
-          "id",
-          "repartidorId"
-        ]
+        "required": ["id", "repartidorId"]
       },
       "output": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -42,31 +39,19 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "mandado",
-              "local"
-            ]
+            "enum": ["mandado", "local"]
           },
           "localId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "title": {
             "type": "string"
           },
           "detail": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "pickup": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "address": {
             "type": "string"
@@ -86,11 +71,7 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "name",
-                "qty",
-                "price"
-              ],
+              "required": ["name", "qty", "price"],
               "additionalProperties": false
             }
           },
@@ -105,13 +86,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "recibido",
-              "preparando",
-              "en_camino",
-              "entregado",
-              "cancelado"
-            ]
+            "enum": ["recibido", "preparando", "en_camino", "entregado", "cancelado"]
           },
           "repartidorId": {
             "anyOf": [
@@ -126,10 +101,7 @@
             ]
           },
           "repartidorName": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "createdAt": {
             "type": "string",
@@ -174,10 +146,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": [
-              "mandado",
-              "local"
-            ]
+            "enum": ["mandado", "local"]
           },
           "address": {
             "type": "string",
@@ -214,17 +183,11 @@
                   "maximum": 20
                 }
               },
-              "required": [
-                "productId",
-                "qty"
-              ]
+              "required": ["productId", "qty"]
             }
           }
         },
-        "required": [
-          "kind",
-          "address"
-        ]
+        "required": ["kind", "address"]
       },
       "output": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -240,31 +203,19 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "mandado",
-              "local"
-            ]
+            "enum": ["mandado", "local"]
           },
           "localId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "title": {
             "type": "string"
           },
           "detail": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "pickup": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "address": {
             "type": "string"
@@ -284,11 +235,7 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "name",
-                "qty",
-                "price"
-              ],
+              "required": ["name", "qty", "price"],
               "additionalProperties": false
             }
           },
@@ -303,13 +250,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "recibido",
-              "preparando",
-              "en_camino",
-              "entregado",
-              "cancelado"
-            ]
+            "enum": ["recibido", "preparando", "en_camino", "entregado", "cancelado"]
           },
           "repartidorId": {
             "anyOf": [
@@ -324,10 +265,7 @@
             ]
           },
           "repartidorName": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "createdAt": {
             "type": "string",
@@ -375,9 +313,7 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "deleted"
-        ],
+        "required": ["deleted"],
         "additionalProperties": false
       }
     },
@@ -416,14 +352,7 @@
             }
           }
         },
-        "required": [
-          "id",
-          "name",
-          "phone",
-          "address",
-          "isRepartidor",
-          "localIds"
-        ],
+        "required": ["id", "name", "phone", "address", "isRepartidor", "localIds"],
         "additionalProperties": false
       }
     },
@@ -472,29 +401,17 @@
                         "type": "number"
                       }
                     },
-                    "required": [
-                      "id",
-                      "name",
-                      "price"
-                    ],
+                    "required": ["id", "name", "price"],
                     "additionalProperties": false
                   }
                 }
               },
-              "required": [
-                "id",
-                "name",
-                "kind",
-                "hours",
-                "products"
-              ],
+              "required": ["id", "name", "kind", "hours", "products"],
               "additionalProperties": false
             }
           }
         },
-        "required": [
-          "locales"
-        ],
+        "required": ["locales"],
         "additionalProperties": false
       }
     },
@@ -524,31 +441,19 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": [
-                    "mandado",
-                    "local"
-                  ]
+                  "enum": ["mandado", "local"]
                 },
                 "localId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "title": {
                   "type": "string"
                 },
                 "detail": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "pickup": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "address": {
                   "type": "string"
@@ -568,11 +473,7 @@
                         "type": "number"
                       }
                     },
-                    "required": [
-                      "name",
-                      "qty",
-                      "price"
-                    ],
+                    "required": ["name", "qty", "price"],
                     "additionalProperties": false
                   }
                 },
@@ -587,13 +488,7 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "recibido",
-                    "preparando",
-                    "en_camino",
-                    "entregado",
-                    "cancelado"
-                  ]
+                  "enum": ["recibido", "preparando", "en_camino", "entregado", "cancelado"]
                 },
                 "repartidorId": {
                   "anyOf": [
@@ -608,10 +503,7 @@
                   ]
                 },
                 "repartidorName": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "createdAt": {
                   "type": "string",
@@ -645,9 +537,7 @@
             }
           }
         },
-        "required": [
-          "orders"
-        ],
+        "required": ["orders"],
         "additionalProperties": false
       }
     },
@@ -676,17 +566,12 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id",
-                "name"
-              ],
+              "required": ["id", "name"],
               "additionalProperties": false
             }
           }
         },
-        "required": [
-          "repartidores"
-        ],
+        "required": ["repartidores"],
         "additionalProperties": false
       }
     },
@@ -707,19 +592,10 @@
           },
           "action": {
             "type": "string",
-            "enum": [
-              "aceptar",
-              "tomar",
-              "recoger",
-              "entregar",
-              "cancelar"
-            ]
+            "enum": ["aceptar", "tomar", "recoger", "entregar", "cancelar"]
           }
         },
-        "required": [
-          "id",
-          "action"
-        ]
+        "required": ["id", "action"]
       },
       "output": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -735,31 +611,19 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "mandado",
-              "local"
-            ]
+            "enum": ["mandado", "local"]
           },
           "localId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "title": {
             "type": "string"
           },
           "detail": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "pickup": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "address": {
             "type": "string"
@@ -779,11 +643,7 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "name",
-                "qty",
-                "price"
-              ],
+              "required": ["name", "qty", "price"],
               "additionalProperties": false
             }
           },
@@ -798,13 +658,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "recibido",
-              "preparando",
-              "en_camino",
-              "entregado",
-              "cancelado"
-            ]
+            "enum": ["recibido", "preparando", "en_camino", "entregado", "cancelado"]
           },
           "repartidorId": {
             "anyOf": [
@@ -819,10 +673,7 @@
             ]
           },
           "repartidorName": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "createdAt": {
             "type": "string",
@@ -894,11 +745,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "name",
-          "phone",
-          "address"
-        ],
+        "required": ["name", "phone", "address"],
         "additionalProperties": false
       }
     }

@@ -1,5 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
+import { initializeApp } from "firebase/app";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  type User,
+} from "firebase/auth";
+import {
+  getFirestore,
+  collection,
+  doc,
+  getDocs,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  orderBy,
+  onSnapshot,
+} from "firebase/firestore";
+import firebaseConfig from "../../firebase-applet-config.json";
 import {
   Store,
   ShoppingBag,
@@ -9,20 +31,40 @@ import {
   Clock,
   Plus,
   Minus,
-  Trash2,
   CheckCircle2,
   Truck,
-  User,
+  User as UserIcon,
   Search,
   Sparkles,
   Package,
   Pill,
   Utensils,
   ChevronRight,
-  AlertCircle,
-  Check,
-  Send,
+  Pencil,
+  ArrowRight,
+  Sun,
+  Moon,
+  CreditCard,
+  Building2,
+  Trash2,
+  Edit3,
+  ShieldCheck,
+  LogOut,
+  LogIn,
+  Store as StoreIcon,
+  Percent,
+  ShieldAlert,
+  CheckCircle,
+  XCircle,
+  UserCheck,
 } from "lucide-react";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(
+  app,
+  (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId,
+);
 
 export const Route = createFileRoute("/")({
   component: AcambaroGoApp,
@@ -30,8 +72,10 @@ export const Route = createFileRoute("/")({
 
 type Product = {
   id: string;
+  localId: string;
   name: string;
   price: number;
+  available: boolean;
 };
 
 type LocalStore = {
@@ -39,8 +83,20 @@ type LocalStore = {
   name: string;
   kind: string;
   hours: string;
-  imageBg: string;
-  products: Product[];
+  image: string;
+  ownerEmail?: string;
+  commissionRate?: number;
+};
+
+type Driver = {
+  id: string;
+  name: string;
+  phone: string;
+  vehicle: "Moto" | "Bicicleta" | "Automóvil";
+  plate: string;
+  ine: string;
+  status: "pendiente" | "aprobado" | "suspendido";
+  rating: number;
 };
 
 type CartItem = {
@@ -52,910 +108,1279 @@ type CartItem = {
 
 type Order = {
   id: string;
+  userId: string;
   kind: "local" | "mandado";
   localName?: string;
   items?: { name: string; price: number; qty: number }[];
   detail?: string;
-  pickup?: string;
   address: string;
   total: number;
+  commission: number;
+  storeEarnings: number;
   status: "Pendiente" | "Preparando" | "En camino" | "Entregado";
   driver?: string;
+  paymentMethod: "efectivo" | "stripe" | "spei";
   createdAt: string;
 };
 
-const LOCAL_STORES: LocalStore[] = [
+const DEFAULT_LOCAL_STORES: LocalStore[] = [
   {
     id: "tacos",
     name: "Tacos El Güero",
     kind: "Taquería",
     hours: "6 pm - 12 am",
-    imageBg: "from-amber-500/20 to-orange-600/20",
-    products: [
-      { id: "pastor", name: "Taco al pastor", price: 18 },
-      { id: "bistec", name: "Taco de bistec", price: 20 },
-      { id: "gringa", name: "Gringa", price: 55 },
-      { id: "quesadilla", name: "Quesadilla con carne", price: 45 },
-      { id: "agua", name: "Agua de horchata (litro)", price: 25 },
-    ],
+    image:
+      "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?w=500&auto=format&fit=crop&q=60",
+    commissionRate: 10,
   },
   {
     id: "pan",
     name: "Panadería La Tradicional",
     kind: "Pan de Acámbaro",
     hours: "7 am - 9 pm",
-    imageBg: "from-yellow-500/20 to-amber-600/20",
-    products: [
-      { id: "acambarita", name: "Acambarita tradicional", price: 35 },
-      { id: "pan-leche", name: "Pan de leche", price: 40 },
-      { id: "tallado", name: "Pan tallado", price: 45 },
-      { id: "concha", name: "Concha de vainilla/chocolate", price: 12 },
-      { id: "ranchero", name: "Pan ranchero", price: 38 },
-    ],
+    image:
+      "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=500&auto=format&fit=crop&q=60",
+    commissionRate: 8,
   },
   {
     id: "abarrotes",
     name: "Abarrotes Doña Mary",
     kind: "Tienda y Abarrotes",
     hours: "8 am - 10 pm",
-    imageBg: "from-emerald-500/20 to-teal-600/20",
-    products: [
-      { id: "tortillas", name: "Tortillas de maíz (1 kg)", price: 24 },
-      { id: "huevo", name: "Huevo fresco (12 pzas)", price: 42 },
-      { id: "leche", name: "Leche entera (1 L)", price: 28 },
-      { id: "jitomate", name: "Jitomate saladet (1 kg)", price: 30 },
-      { id: "refresco", name: "Refresco Cola (2 L)", price: 38 },
-    ],
+    image:
+      "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=500&auto=format&fit=crop&q=60",
+    commissionRate: 10,
   },
   {
     id: "farmacia",
     name: "Farmacia San Francisco",
     kind: "Farmacia 24/7",
     hours: "Abierto 24 hrs",
-    imageBg: "from-blue-500/20 to-indigo-600/20",
-    products: [
-      { id: "paracetamol", name: "Paracetamol 500mg (10 tab)", price: 22 },
-      { id: "suero", name: "Suero oral Electrolit", price: 32 },
-      { id: "curitas", name: "Curitas caja con 20", price: 30 },
-      { id: "alcohol", name: "Alcohol desinfectante 250ml", price: 28 },
-      { id: "antiflu", name: "Antiflu-Des (12 cápsulas)", price: 65 },
-    ],
+    image:
+      "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=500&auto=format&fit=crop&q=60",
+    commissionRate: 12,
   },
 ];
 
-const REPARTIDORES = ["Chuy Ramírez", "Lupita Ortega", "Beto Sánchez"];
+const DEFAULT_PRODUCTS: Product[] = [
+  { id: "p1", localId: "tacos", name: "Taco al pastor", price: 18, available: true },
+  { id: "p2", localId: "tacos", name: "Taco de bistec", price: 20, available: true },
+  { id: "p3", localId: "tacos", name: "Gringa de pastor", price: 55, available: true },
+  { id: "p4", localId: "pan", name: "Acambarita tradicional", price: 35, available: true },
+  { id: "p5", localId: "pan", name: "Pan de leche", price: 40, available: true },
+  { id: "p6", localId: "abarrotes", name: "Tortillas de maíz (1 kg)", price: 24, available: true },
+  { id: "p7", localId: "abarrotes", name: "Huevo fresco (12 pzas)", price: 42, available: true },
+  { id: "p8", localId: "farmacia", name: "Paracetamol 500mg", price: 22, available: true },
+];
 
-const ERRAND_IDEAS = [
-  { id: "tienda", label: "Algo de la tienda", text: "De la tienda necesito: ", icon: ShoppingBag },
-  { id: "medicina", label: "Medicina de farmacia", text: "De la farmacia necesito: ", icon: Pill },
-  { id: "paquete", label: "Recoger paquete", text: "Recoger un paquete en: ", icon: Package },
-  { id: "recibo", label: "Pagar un recibo", text: "Pagar el recibo de: ", icon: Store },
+const INITIAL_DRIVERS: Driver[] = [
+  {
+    id: "d1",
+    name: "Chuy Ramírez",
+    phone: "417 102 3456",
+    vehicle: "Moto",
+    plate: "ACAM-88",
+    ine: "INE***7890",
+    status: "aprobado",
+    rating: 4.9,
+  },
+  {
+    id: "d2",
+    name: "Lupita Ortega",
+    phone: "417 119 8877",
+    vehicle: "Bicicleta",
+    plate: "N/A",
+    ine: "INE***4512",
+    status: "aprobado",
+    rating: 4.8,
+  },
+  {
+    id: "d3",
+    name: "Beto Sánchez",
+    phone: "417 155 2233",
+    vehicle: "Moto",
+    plate: "ACAM-12",
+    ine: "INE***9081",
+    status: "aprobado",
+    rating: 4.7,
+  },
 ];
 
 export function AcambaroGoApp() {
-  const [activeTab, setActiveTab] = useState<"locales" | "mandado" | "pedidos" | "gestion">(
-    "locales",
-  );
+  const [user, setUser] = useState<User | null>(null);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [activeTab, setActiveTab] = useState<
+    "pedidos" | "mis-pedidos" | "dashboard" | "gestion" | "repartidores"
+  >("pedidos");
   const [selectedLocal, setSelectedLocal] = useState<LocalStore | null>(null);
+  const [stores, setStores] = useState<LocalStore[]>(DEFAULT_LOCAL_STORES);
+  const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
+  const [drivers, setDrivers] = useState<Driver[]>(INITIAL_DRIVERS);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [mandadoText, setMandadoText] = useState("");
   const [address, setAddress] = useState("Av. Hidalgo #120, Centro, Acámbaro");
-
-  // Mandado form state
-  const [mandadoDetail, setMandadoDetail] = useState("");
-  const [mandadoPickup, setMandadoPickup] = useState("");
-  const [mandadoAddress, setMandadoAddress] = useState("Av. Hidalgo #120, Centro, Acámbaro");
 
   // Checkout modal
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [orderSuccessId, setOrderSuccessId] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"efectivo" | "stripe" | "spei">("efectivo");
+  const [stripeCard, setStripeCard] = useState({
+    number: "4242 •••• •••• 4242",
+    expiry: "12/28",
+    cvc: "123",
+  });
+
+  // Store registration modal
+  const [isRegisterStoreOpen, setIsRegisterStoreOpen] = useState(false);
+  const [newStoreName, setNewStoreName] = useState("");
+  const [newStoreKind, setNewStoreKind] = useState("Restaurante / Antojitos");
+  const [newStoreHours, setNewStoreHours] = useState("9 am - 10 pm");
+  const [newStoreCommission, setNewStoreCommission] = useState("10");
+
+  // Driver registration modal (Alta de choferes con seguridad)
+  const [isRegisterDriverOpen, setIsRegisterDriverOpen] = useState(false);
+  const [newDriverName, setNewDriverName] = useState("");
+  const [newDriverPhone, setNewDriverPhone] = useState("");
+  const [newDriverVehicle, setNewDriverVehicle] = useState<Driver["vehicle"]>("Moto");
+  const [newDriverPlate, setNewDriverPlate] = useState("");
+  const [newDriverIne, setNewDriverIne] = useState("");
+
+  // Store dashboard
+  const [dashboardStoreId, setDashboardStoreId] = useState("tacos");
+  const [newProdName, setNewProdName] = useState("");
+  const [newProdPrice, setNewProdPrice] = useState("");
 
   useEffect(() => {
-    const savedOrders = localStorage.getItem("acambaro_orders");
-    if (savedOrders) {
-      try {
-        setOrders(JSON.parse(savedOrders));
-      } catch {
-        // ignore
-      }
-    } else {
-      // Initial mock orders
-      const initialOrders: Order[] = [
-        {
-          id: "ORD-9821",
-          kind: "local",
-          localName: "Tacos El Güero",
-          items: [
-            { name: "Taco al pastor", price: 18, qty: 3 },
-            { name: "Agua de horchata (litro)", price: 25, qty: 1 },
-          ],
-          address: "Calle Morelos #45, Centro",
-          total: 79,
-          status: "En camino",
-          driver: "Chuy Ramírez",
-          createdAt: "Hace 15 min",
-        },
-        {
-          id: "ORD-9820",
-          kind: "mandado",
-          detail: "Comprar 2 latas de atún y pan Bimbo en Abarrotes Doña Mary",
-          address: "Zaragoza #102, Col. San Isidro",
-          total: 65,
-          status: "Preparando",
-          driver: "Lupita Ortega",
-          createdAt: "Hace 30 min",
-        },
-      ];
-      setOrders(initialOrders);
-      localStorage.setItem("acambaro_orders", JSON.stringify(initialOrders));
-    }
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+    });
+    return () => unsub();
   }, []);
 
-  const saveOrders = (newOrders: Order[]) => {
-    setOrders(newOrders);
-    localStorage.setItem("acambaro_orders", JSON.stringify(newOrders));
+  useEffect(() => {
+    if (theme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+  }, [theme]);
+
+  // Firestore orders listener
+  useEffect(() => {
+    const q = query(collection(db, "orders"), orderBy("createdAt", "desc"));
+    const unsub = onSnapshot(
+      q,
+      (snapshot) => {
+        const loaded: Order[] = [];
+        snapshot.forEach((docSnap) => {
+          loaded.push({ id: docSnap.id, ...docSnap.data() } as Order);
+        });
+        if (loaded.length > 0) {
+          setOrders(loaded);
+        } else {
+          setOrders([
+            {
+              id: "ORD-991",
+              userId: "demo",
+              kind: "local",
+              localName: "Tacos El Güero",
+              items: [{ name: "Taco al pastor", price: 18, qty: 3 }],
+              address: "Centro, Acámbaro",
+              total: 74,
+              commission: 7.4,
+              storeEarnings: 66.6,
+              status: "En camino",
+              driver: "Chuy Ramírez",
+              paymentMethod: "efectivo",
+              createdAt: new Date().toISOString(),
+            },
+          ]);
+        }
+      },
+      (err) => {
+        console.warn("Firestore offline fallback:", err);
+      },
+    );
+    return () => unsub();
+  }, []);
+
+  const handleGoogleLogin = async () => {
+    try {
+      const provider = new GoogleAuthProvider();
+      await signInWithPopup(auth, provider);
+    } catch (e) {
+      console.error("Login error:", e);
+    }
   };
 
+  const handleLogout = async () => {
+    await signOut(auth);
+  };
+
+  const activeOrder = orders.find((o) => o.status !== "Entregado");
+
   const addToCart = (product: Product, store: LocalStore) => {
-    // If cart has items from another store, prompt or replace
     if (cart.length > 0 && cart[0].localId !== store.id) {
-      if (
-        !confirm(`¿Vaciar tu carrito actual de ${cart[0].localName} para pedir en ${store.name}?`)
-      ) {
-        return;
-      }
+      if (!confirm(`¿Vaciar carrito para pedir en ${store.name}?`)) return;
       setCart([{ product, localId: store.id, localName: store.name, qty: 1 }]);
       return;
     }
-
     setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.product.id === product.id ? { ...item, qty: item.qty + 1 } : item,
-        );
+      const ex = prev.find((i) => i.product.id === product.id);
+      if (ex) {
+        return prev.map((i) => (i.product.id === product.id ? { ...i, qty: i.qty + 1 } : i));
       }
       return [...prev, { product, localId: store.id, localName: store.name, qty: 1 }];
     });
   };
 
   const updateCartQty = (productId: string, delta: number) => {
-    setCart((prev) => {
-      return prev
-        .map((item) => {
-          if (item.product.id === productId) {
-            const newQty = item.qty + delta;
-            return newQty > 0 ? { ...item, qty: newQty } : null;
-          }
-          return item;
-        })
-        .filter(Boolean) as CartItem[];
-    });
+    setCart(
+      (prev) =>
+        prev
+          .map((item) => {
+            if (item.product.id === productId) {
+              const n = item.qty + delta;
+              return n > 0 ? { ...item, qty: n } : null;
+            }
+            return item;
+          })
+          .filter(Boolean) as CartItem[],
+    );
   };
 
-  const cartTotal = cart.reduce((sum, item) => sum + item.product.price * item.qty, 0);
-  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+  const cartTotal = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
+  const cartCount = cart.reduce((s, i) => s + i.qty, 0);
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
-    const newOrder: Order = {
-      id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+    const storeObj = stores.find((s) => s.name === cart[0].localName);
+    const commRate = storeObj?.commissionRate ?? 10;
+    const total = cartTotal + 20;
+    const commission = Math.round(((cartTotal * commRate) / 100) * 100) / 100;
+    const storeEarnings = Math.round((cartTotal - commission) * 100) / 100;
+
+    // Pick a verified driver
+    const approvedDrivers = drivers.filter((d) => d.status === "aprobado");
+    const assignedDriverName =
+      approvedDrivers.length > 0
+        ? approvedDrivers[Math.floor(Math.random() * approvedDrivers.length)].name
+        : "Chuy Ramírez";
+
+    const newOrd: Omit<Order, "id"> = {
+      userId: user?.uid || "anon",
       kind: "local",
       localName: cart[0].localName,
       items: cart.map((i) => ({ name: i.product.name, price: i.product.price, qty: i.qty })),
-      address: address,
-      total: cartTotal + 20, // delivery fee $20
-      status: "Pendiente",
-      driver: REPARTIDORES[Math.floor(Math.random() * REPARTIDORES.length)],
-      createdAt: "Justo ahora",
+      address,
+      total,
+      commission,
+      storeEarnings,
+      status: "En camino",
+      driver: assignedDriverName,
+      paymentMethod,
+      createdAt: new Date().toISOString(),
     };
 
-    saveOrders([newOrder, ...orders]);
+    try {
+      await addDoc(collection(db, "orders"), newOrd);
+    } catch {
+      setOrders([{ id: Math.random().toString(), ...newOrd }, ...orders]);
+    }
     setCart([]);
     setIsCheckoutOpen(false);
-    setOrderSuccessId(newOrder.id);
-    setActiveTab("pedidos");
+    setActiveTab("mis-pedidos");
   };
 
-  const handlePlaceMandado = (e: React.FormEvent) => {
+  const handleMandadoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mandadoDetail.trim()) return;
+    if (!mandadoText.trim()) return;
+    const approvedDrivers = drivers.filter((d) => d.status === "aprobado");
+    const assignedDriverName =
+      approvedDrivers.length > 0 ? approvedDrivers[0].name : "Chuy Ramírez";
 
-    const newOrder: Order = {
-      id: `MAN-${Math.floor(1000 + Math.random() * 9000)}`,
+    const newOrd: Omit<Order, "id"> = {
+      userId: user?.uid || "anon",
       kind: "mandado",
-      detail: mandadoDetail,
-      pickup: mandadoPickup,
-      address: mandadoAddress,
-      total: 50, // estimated service fee
-      status: "Pendiente",
-      driver: REPARTIDORES[Math.floor(Math.random() * REPARTIDORES.length)],
-      createdAt: "Justo ahora",
+      detail: mandadoText,
+      address,
+      total: 50,
+      commission: 10,
+      storeEarnings: 40,
+      status: "Preparando",
+      driver: assignedDriverName,
+      paymentMethod: "efectivo",
+      createdAt: new Date().toISOString(),
     };
 
-    saveOrders([newOrder, ...orders]);
-    setMandadoDetail("");
-    setMandadoPickup("");
-    setOrderSuccessId(newOrder.id);
-    setActiveTab("pedidos");
+    try {
+      await addDoc(collection(db, "orders"), newOrd);
+    } catch {
+      setOrders([{ id: Math.random().toString(), ...newOrd }, ...orders]);
+    }
+    setMandadoText("");
+    setActiveTab("mis-pedidos");
   };
 
-  const updateOrderStatus = (orderId: string, newStatus: Order["status"]) => {
-    const updated = orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o));
-    saveOrders(updated);
+  const handleRegisterStore = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newStoreName) return;
+    const newStore: LocalStore = {
+      id: "store-" + Date.now(),
+      name: newStoreName,
+      kind: newStoreKind,
+      hours: newStoreHours,
+      image:
+        "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=500&auto=format&fit=crop&q=60",
+      ownerEmail: user?.email || "socio@acambarogo.com",
+      commissionRate: parseFloat(newStoreCommission) || 10,
+    };
+    setStores([...stores, newStore]);
+    setDashboardStoreId(newStore.id);
+    setIsRegisterStoreOpen(false);
+    setNewStoreName("");
+    setActiveTab("dashboard");
   };
 
-  const assignDriver = (orderId: string, driver: string) => {
-    const updated = orders.map((o) => (o.id === orderId ? { ...o, driver } : o));
-    saveOrders(updated);
+  const handleRegisterDriver = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDriverName || !newDriverPhone || !newDriverIne) return;
+    const newD: Driver = {
+      id: "driver-" + Date.now(),
+      name: newDriverName,
+      phone: newDriverPhone,
+      vehicle: newDriverVehicle,
+      plate: newDriverPlate || "Sin placa",
+      ine: newDriverIne,
+      status: "pendiente", // requiere aprobación del administrador por seguridad
+      rating: 5.0,
+    };
+    setDrivers([...drivers, newD]);
+    setIsRegisterDriverOpen(false);
+    setNewDriverName("");
+    setNewDriverPhone("");
+    setNewDriverPlate("");
+    setNewDriverIne("");
+    alert(
+      "¡Registro de repartidor enviado! El equipo de seguridad validará tus documentos (INE y vehículo) para activarte.",
+    );
+  };
+
+  const updateDriverStatus = (id: string, status: Driver["status"]) => {
+    setDrivers(drivers.map((d) => (d.id === id ? { ...d, status } : d)));
+  };
+
+  const handleAddProduct = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProdName || !newProdPrice) return;
+    const newP: Product = {
+      id: "prod-" + Date.now(),
+      localId: dashboardStoreId,
+      name: newProdName,
+      price: parseFloat(newProdPrice) || 25,
+      available: true,
+    };
+    setProducts([...products, newP]);
+    setNewProdName("");
+    setNewProdPrice("");
+  };
+
+  const toggleProductAvailability = (id: string) => {
+    setProducts(products.map((p) => (p.id === id ? { ...p, available: !p.available } : p)));
+  };
+
+  const deleteProduct = (id: string) => {
+    setProducts(products.filter((p) => p.id !== id));
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-card/80 backdrop-blur-md border-b border-border px-4 py-3">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="bg-primary text-primary-foreground p-2 rounded-xl shadow-md flex items-center justify-center">
-              <Bike className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-extrabold text-lg tracking-tight">Acámbaro 2 Go</h1>
-                <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>{" "}
-                  Abierto
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-primary" /> Acámbaro, Gto. • Entregas rápidas
-              </p>
-            </div>
-          </div>
-
-          {/* Navigation Tabs */}
-          <nav className="hidden md:flex items-center gap-1 bg-muted/60 p-1 rounded-xl">
-            <button
-              onClick={() => {
-                setActiveTab("locales");
-                setSelectedLocal(null);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                activeTab === "locales" && !selectedLocal
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Locales
-            </button>
-            <button
-              onClick={() => setActiveTab("mandado")}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                activeTab === "mandado"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Pedir Mandado
-            </button>
-            <button
-              onClick={() => setActiveTab("pedidos")}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5 ${
-                activeTab === "pedidos"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Mis Pedidos
-              {orders.length > 0 && (
-                <span className="bg-primary text-primary-foreground text-xs px-1.5 py-0.2 rounded-full">
-                  {orders.filter((o) => o.status !== "Entregado").length}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab("gestion")}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                activeTab === "gestion"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Gestión / Repartos
-            </button>
-          </nav>
-
-          {/* Cart Button */}
-          <div className="flex items-center gap-2">
-            {cartCount > 0 && (
+    <div
+      className={`min-h-screen ${theme === "dark" ? "bg-[#121212] text-white" : "bg-slate-50 text-slate-900"} flex justify-center transition-colors duration-300 selection:bg-amber-400 selection:text-black font-sans`}
+    >
+      {/* Mobile Simulator Frame Container */}
+      <div
+        className={`w-full max-w-[430px] min-h-screen ${theme === "dark" ? "bg-[#121212] border-neutral-800" : "bg-white border-slate-200"} flex flex-col relative shadow-2xl border-x pb-28`}
+      >
+        {/* Top Header */}
+        <div className="bg-[#FFC107] text-neutral-900 pt-10 px-6 pb-6 rounded-b-[32px] shadow-lg">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-extrabold tracking-[2px] uppercase opacity-80">
+              ACÁMBARO GO • SEGURIDAD FLETA
+            </span>
+            <div className="flex items-center gap-2">
               <button
-                onClick={() => setIsCheckoutOpen(true)}
-                className="bg-primary text-primary-foreground px-4 py-2 rounded-xl font-medium text-sm flex items-center gap-2 shadow-lg shadow-primary/20 hover:opacity-90 transition-all animate-bounce"
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                className="w-8 h-8 rounded-full bg-black/10 flex items-center justify-center text-neutral-900 hover:bg-black/20 transition-colors"
+                title="Cambiar tema"
               >
-                <ShoppingBag className="w-4 h-4" />
-                <span>{cartCount} items</span>
-                <span className="bg-white/20 px-2 py-0.5 rounded-md text-xs">${cartTotal}</span>
+                {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
-            )}
-          </div>
-        </div>
-
-        {/* Mobile Navigation bar */}
-        <div className="flex md:hidden items-center justify-around mt-3 pt-3 border-t border-border text-xs font-medium">
-          <button
-            onClick={() => {
-              setActiveTab("locales");
-              setSelectedLocal(null);
-            }}
-            className={`flex flex-col items-center gap-1 ${activeTab === "locales" && !selectedLocal ? "text-primary font-bold" : "text-muted-foreground"}`}
-          >
-            <Store className="w-4 h-4" /> Locales
-          </button>
-          <button
-            onClick={() => setActiveTab("mandado")}
-            className={`flex flex-col items-center gap-1 ${activeTab === "mandado" ? "text-primary font-bold" : "text-muted-foreground"}`}
-          >
-            <Sparkles className="w-4 h-4" /> Mandado
-          </button>
-          <button
-            onClick={() => setActiveTab("pedidos")}
-            className={`flex flex-col items-center gap-1 ${activeTab === "pedidos" ? "text-primary font-bold" : "text-muted-foreground"}`}
-          >
-            <ClipboardList className="w-4 h-4" /> Pedidos
-          </button>
-          <button
-            onClick={() => setActiveTab("gestion")}
-            className={`flex flex-col items-center gap-1 ${activeTab === "gestion" ? "text-primary font-bold" : "text-muted-foreground"}`}
-          >
-            <Bike className="w-4 h-4" /> Gestión
-          </button>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="flex-1 max-w-5xl w-full mx-auto p-4 md:p-6 pb-24">
-        {orderSuccessId && (
-          <div className="mb-6 bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 p-4 rounded-2xl flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-              <div>
-                <p className="font-semibold text-sm">¡Pedido #{orderSuccessId} creado con éxito!</p>
-                <p className="text-xs opacity-90">Tu repartidor en Acámbaro ya está en camino.</p>
-              </div>
+              {user ? (
+                <button
+                  onClick={handleLogout}
+                  className="bg-black/10 px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 hover:bg-black/20"
+                >
+                  <LogOut className="w-3 h-3" /> Salir
+                </button>
+              ) : (
+                <button
+                  onClick={handleGoogleLogin}
+                  className="bg-neutral-900 text-white px-3 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 hover:bg-black shadow-sm"
+                >
+                  <LogIn className="w-3 h-3" /> Entrar
+                </button>
+              )}
             </div>
+          </div>
+          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <h1 className="text-[26px] font-black tracking-tight leading-tight text-[#1E293B]">
+              ¿Qué te traemos?
+            </h1>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setIsRegisterStoreOpen(true)}
+                className="bg-[#1E293B] text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold shadow-md hover:bg-black transition-colors flex items-center gap-1"
+              >
+                <StoreIcon className="w-3 h-3" /> Local
+              </button>
+              <button
+                onClick={() => setIsRegisterDriverOpen(true)}
+                className="bg-emerald-700 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold shadow-md hover:bg-emerald-800 transition-colors flex items-center gap-1"
+              >
+                <ShieldCheck className="w-3 h-3" /> Ser Repartidor
+              </button>
+            </div>
+          </div>
+
+          {/* Search / Mandado Bar */}
+          <form
+            onSubmit={handleMandadoSubmit}
+            className="bg-white rounded-2xl p-3.5 flex items-center gap-3 shadow-md border border-neutral-200/50"
+          >
+            <Pencil className="w-5 h-5 text-[#1E293B] flex-shrink-0" />
+            <input
+              type="text"
+              value={mandadoText}
+              onChange={(e) => setMandadoText(e.target.value)}
+              placeholder="Escribe tu mandado o servicio"
+              className="bg-transparent text-[#1E293B] text-[15px] font-medium outline-none flex-1 placeholder:text-neutral-400"
+            />
             <button
-              onClick={() => setOrderSuccessId(null)}
-              className="text-xs underline font-medium hover:opacity-80"
+              type="submit"
+              className="w-8 h-8 rounded-xl bg-[#1E293B] text-white flex items-center justify-center hover:bg-black transition-colors"
             >
-              Cerrar
+              <ArrowRight className="w-4 h-4" />
             </button>
-          </div>
-        )}
+          </form>
+        </div>
 
-        {/* Tab 1: Locales & Store Menu */}
-        {activeTab === "locales" && !selectedLocal && (
-          <div className="space-y-6">
-            <div className="bg-gradient-to-r from-primary/10 via-primary/5 to-transparent p-6 rounded-3xl border border-primary/20 flex flex-col md:flex-row items-center justify-between gap-6">
-              <div className="space-y-2 text-center md:text-left">
-                <span className="bg-primary/20 text-primary text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                  Servicio local 100% acambarense
-                </span>
-                <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-                  ¿Qué se te antoja hoy en Acámbaro?
-                </h2>
-                <p className="text-sm text-muted-foreground max-w-lg">
-                  Pide tacos, pan tradicional de Acámbaro, mandados del súper o medicamentos de
-                  farmacia directo a tu puerta.
-                </p>
-              </div>
-              <div className="bg-card p-4 rounded-2xl border border-border shadow-sm flex items-center gap-3 w-full md:w-auto">
-                <MapPin className="w-5 h-5 text-primary flex-shrink-0" />
-                <div className="flex-1">
-                  <p className="text-xs text-muted-foreground">Dirección de entrega</p>
-                  <input
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className="text-sm font-semibold bg-transparent border-none outline-none w-full"
-                    placeholder="Calle, número y colonia..."
-                  />
+        {/* Scrollable Content */}
+        <div className="flex-1 px-5 pt-6 space-y-6 overflow-y-auto">
+          {/* Tab 1: Pedir (Home view) */}
+          {activeTab === "pedidos" && (
+            <>
+              {/* Active Order Widget */}
+              {activeOrder && (
+                <div
+                  onClick={() => setActiveTab("mis-pedidos")}
+                  className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-slate-100 border-slate-200"} border p-4 rounded-2xl space-y-3 cursor-pointer hover:border-amber-400/50 transition-all shadow-lg`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-base">{activeOrder.status}</span>
+                    <span className="text-xs opacity-70">En curso</span>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5 h-1.5">
+                    <div className="bg-amber-400 rounded-full"></div>
+                    <div className="bg-amber-400 rounded-full"></div>
+                    <div className="bg-amber-400 rounded-full animate-pulse"></div>
+                    <div className="bg-neutral-700 dark:bg-neutral-700 bg-slate-300 rounded-full"></div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1 text-xs opacity-80">
+                    <span className="truncate">
+                      {activeOrder.kind === "local" ? activeOrder.localName : "Mandado"}
+                      {activeOrder.driver ? `, con ${activeOrder.driver} (Verificado ✓)` : ""}
+                    </span>
+                    <ChevronRight className="w-4 h-4 flex-shrink-0" />
+                  </div>
                 </div>
-              </div>
-            </div>
+              )}
 
-            <div>
-              <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                <Store className="w-5 h-5 text-primary" /> Locales y Comercios Afiliados
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {LOCAL_STORES.map((store) => (
-                  <div
-                    key={store.id}
-                    onClick={() => setSelectedLocal(store)}
-                    className="group bg-card rounded-2xl border border-border overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
-                  >
-                    <div
-                      className={`h-32 bg-gradient-to-br ${store.imageBg} p-4 flex flex-col justify-between relative`}
+              {/* Store Menu / Detail if selected */}
+              {selectedLocal ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <button
+                      onClick={() => setSelectedLocal(null)}
+                      className="text-xs text-amber-500 dark:text-amber-400 font-semibold hover:underline"
                     >
-                      <span className="bg-background/90 backdrop-blur-sm text-foreground text-xs font-semibold px-2.5 py-1 rounded-full w-max shadow-sm">
-                        {store.kind}
+                      ← Volver a todos los locales
+                    </button>
+                    <span className="text-[11px] bg-amber-400/10 text-amber-500 font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Percent className="w-3 h-3" /> Comisión socio: {selectedLocal.commissionRate}
+                      %
+                    </span>
+                  </div>
+
+                  <div
+                    className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border flex items-center gap-4`}
+                  >
+                    <img
+                      src={selectedLocal.image}
+                      alt={selectedLocal.name}
+                      className="w-16 h-16 rounded-xl object-cover"
+                    />
+                    <div>
+                      <span className="text-xs text-amber-500 dark:text-amber-400 font-bold">
+                        {selectedLocal.kind}
                       </span>
-                      <div className="flex items-center gap-1 bg-background/90 backdrop-blur-sm text-xs font-medium px-2 py-1 rounded-full w-max">
-                        <Clock className="w-3 h-3 text-primary" /> {store.hours}
-                      </div>
-                    </div>
-                    <div className="p-4 flex items-center justify-between">
-                      <div>
-                        <h4 className="font-bold text-base group-hover:text-primary transition-colors">
-                          {store.name}
-                        </h4>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {store.products.length} productos disponibles
-                        </p>
-                      </div>
-                      <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-                        <ChevronRight className="w-5 h-5" />
-                      </div>
+                      <h2 className="text-lg font-bold">{selectedLocal.name}</h2>
+                      <p className="text-xs opacity-70">{selectedLocal.hours}</p>
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
 
-        {/* Selected Store Menu */}
-        {activeTab === "locales" && selectedLocal && (
-          <div className="space-y-6">
-            <button
-              onClick={() => setSelectedLocal(null)}
-              className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 font-medium"
-            >
-              ← Volver a todos los locales
-            </button>
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-bold opacity-80 uppercase tracking-wider">
+                      Menú Autogestionado
+                    </h3>
+                    {products
+                      .filter((p) => p.localId === selectedLocal.id && p.available)
+                      .map((p) => {
+                        const inCart = cart.find((i) => i.product.id === p.id);
+                        return (
+                          <div
+                            key={p.id}
+                            className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-3.5 rounded-xl border flex items-center justify-between`}
+                          >
+                            <div>
+                              <p className="font-semibold text-sm">{p.name}</p>
+                              <p className="text-amber-500 dark:text-amber-400 text-xs font-bold">
+                                ${p.price} MXN
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {inCart ? (
+                                <div className="flex items-center gap-2 bg-neutral-800 text-white dark:bg-neutral-800 dark:text-white bg-slate-200 text-slate-900 px-2 py-1 rounded-lg">
+                                  <button onClick={() => updateCartQty(p.id, -1)}>
+                                    <Minus className="w-3 h-3" />
+                                  </button>
+                                  <span className="text-xs font-bold">{inCart.qty}</span>
+                                  <button onClick={() => updateCartQty(p.id, 1)}>
+                                    <Plus className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => addToCart(p, selectedLocal)}
+                                  className="bg-amber-400 text-black px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-amber-300"
+                                >
+                                  Agregar
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Locales Section */}
+                  <div>
+                    <h2 className="text-[20px] font-bold mb-3 tracking-tight">
+                      Comercios Asociados
+                    </h2>
+                    <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-none">
+                      {stores.map((store) => (
+                        <div
+                          key={store.id}
+                          onClick={() => setSelectedLocal(store)}
+                          className="flex-shrink-0 w-[148px] cursor-pointer group"
+                        >
+                          <div
+                            className={`w-[148px] h-[148px] rounded-[22px] overflow-hidden border ${theme === "dark" ? "border-neutral-800 bg-neutral-900" : "border-slate-200 bg-white shadow-sm"} mb-2 relative`}
+                          >
+                            <img
+                              src={store.image}
+                              alt={store.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <span className="absolute top-2 right-2 bg-black/60 backdrop-blur-sm text-amber-400 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                              {store.commissionRate}% com.
+                            </span>
+                          </div>
+                          <p className="font-bold text-[14px] truncate">{store.name}</p>
+                          <p className="text-[12px] opacity-70 truncate">{store.kind}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
 
-            <div
-              className={`p-6 rounded-3xl bg-gradient-to-r ${selectedLocal.imageBg} border border-border flex flex-col md:flex-row justify-between items-start md:items-center gap-4`}
-            >
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                  {selectedLocal.kind}
-                </span>
-                <h2 className="text-2xl font-extrabold">{selectedLocal.name}</h2>
-                <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
-                  <Clock className="w-4 h-4" /> {selectedLocal.hours}
-                </p>
-              </div>
-              <div className="bg-background/80 backdrop-blur-sm px-4 py-2 rounded-xl text-xs font-medium border border-border">
-                Entrega estimada: 20-30 min ($20 envío)
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-lg font-bold mb-4">Menú y Productos</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {selectedLocal.products.map((product) => {
-                  const inCart = cart.find((i) => i.product.id === product.id);
-                  return (
+                  {/* Mandados Section */}
+                  <div>
+                    <h2 className="text-[20px] font-bold mb-3 tracking-tight">
+                      Mandados y Servicios
+                    </h2>
                     <div
-                      key={product.id}
-                      className="bg-card p-4 rounded-2xl border border-border flex items-center justify-between gap-4 shadow-sm"
+                      className={`${theme === "dark" ? "bg-neutral-900/80 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} rounded-2xl border overflow-hidden divide-y ${theme === "dark" ? "divide-neutral-800" : "divide-slate-100"}`}
+                    >
+                      {ERRAND_IDEAS.map((idea) => (
+                        <div
+                          key={idea.id}
+                          onClick={() => setMandadoText(idea.text)}
+                          className={`p-3.5 flex items-center justify-between ${theme === "dark" ? "hover:bg-neutral-800/50" : "hover:bg-slate-50"} cursor-pointer transition-colors`}
+                        >
+                          <span className="text-[14px] font-medium">{idea.label}</span>
+                          <ChevronRight className="w-4 h-4 opacity-50" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+
+          {/* Tab 2: Mis Pedidos */}
+          {activeTab === "mis-pedidos" && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold">Historial de Pedidos</h2>
+              {orders.length === 0 ? (
+                <p className="text-sm opacity-70">No hay pedidos recientes.</p>
+              ) : (
+                orders.map((o) => (
+                  <div
+                    key={o.id}
+                    className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold">#{o.id}</span>
+                      <span className="text-xs bg-amber-400/20 text-amber-500 dark:text-amber-300 px-2 py-0.5 rounded-full font-semibold">
+                        {o.status}
+                      </span>
+                    </div>
+                    {o.kind === "local" ? (
+                      <p className="text-sm opacity-90">{o.localName}</p>
+                    ) : (
+                      <p className="text-sm opacity-90">Mandado: {o.detail}</p>
+                    )}
+                    <div className="flex justify-between items-center text-xs opacity-70 pt-2 border-t border-neutral-800 dark:border-neutral-800 border-slate-100">
+                      <span>
+                        Repartidor: <strong className="text-white">{o.driver}</strong> (Verificado
+                        ✓)
+                      </span>
+                      <span className="font-bold text-amber-500 dark:text-amber-400">
+                        ${o.total} MXN
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* Tab 3: Store Owner Dashboard */}
+          {activeTab === "dashboard" && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold">Panel de Socio Local</h2>
+                  <p className="text-xs opacity-70">Gestiona tu tienda y productos autónomamente</p>
+                </div>
+                <select
+                  value={dashboardStoreId}
+                  onChange={(e) => setDashboardStoreId(e.target.value)}
+                  className="bg-neutral-800 text-white text-xs font-bold p-2 rounded-xl border border-neutral-700 outline-none"
+                >
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Add Product Form */}
+              <form
+                onSubmit={handleAddProduct}
+                className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+              >
+                <h3 className="text-sm font-bold flex items-center gap-1.5">
+                  <Plus className="w-4 h-4 text-amber-400" /> Agregar platillo a tu menú
+                </h3>
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nombre del platillo..."
+                    value={newProdName}
+                    onChange={(e) => setNewProdName(e.target.value)}
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white text-xs border border-neutral-700 outline-none"
+                  />
+                  <input
+                    type="number"
+                    required
+                    placeholder="Precio en MXN (ej. 45)"
+                    value={newProdPrice}
+                    onChange={(e) => setNewProdPrice(e.target.value)}
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white text-xs border border-neutral-700 outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full bg-amber-400 text-black font-bold py-2.5 rounded-xl text-xs hover:bg-amber-300 transition-colors shadow-sm"
+                >
+                  Publicar en Menú
+                </button>
+              </form>
+
+              {/* Products List */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold opacity-80">Tu Catálogo Actual</h3>
+                {products
+                  .filter((p) => p.localId === dashboardStoreId)
+                  .map((p) => (
+                    <div
+                      key={p.id}
+                      className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-3.5 rounded-xl border flex items-center justify-between`}
                     >
                       <div>
-                        <h4 className="font-semibold text-sm">{product.name}</h4>
-                        <p className="text-primary font-bold text-sm mt-1">${product.price} MXN</p>
+                        <p className="font-semibold text-sm">{p.name}</p>
+                        <p className="text-amber-500 dark:text-amber-400 text-xs font-bold">
+                          ${p.price} MXN
+                        </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        {inCart ? (
-                          <div className="flex items-center gap-2 bg-muted rounded-xl p-1">
-                            <button
-                              onClick={() => updateCartQty(product.id, -1)}
-                              className="w-7 h-7 bg-background rounded-lg flex items-center justify-center text-foreground hover:bg-card shadow-sm"
-                            >
-                              <Minus className="w-3.5 h-3.5" />
-                            </button>
-                            <span className="text-xs font-bold px-1">{inCart.qty}</span>
-                            <button
-                              onClick={() => updateCartQty(product.id, 1)}
-                              className="w-7 h-7 bg-background rounded-lg flex items-center justify-center text-foreground hover:bg-card shadow-sm"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ) : (
+                        <button
+                          onClick={() => toggleProductAvailability(p.id)}
+                          className={`text-[10px] px-2.5 py-1 rounded-lg font-bold ${p.available ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"}`}
+                        >
+                          {p.available ? "Disponible" : "Agotado"}
+                        </button>
+                        <button
+                          onClick={() => deleteProduct(p.id)}
+                          className="p-1.5 text-neutral-400 hover:text-rose-400 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tab 5: Repartidores & Seguridad (Alta y validación de choferes) */}
+          {activeTab === "repartidores" && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-emerald-400" /> Seguridad de Repartidores
+                  </h2>
+                  <p className="text-xs opacity-70">
+                    Control estricto de identidad, INE y vehículos
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsRegisterDriverOpen(true)}
+                  className="bg-emerald-600 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-md hover:bg-emerald-700 transition-colors flex items-center gap-1"
+                >
+                  <Plus className="w-4 h-4" /> Alta Chofer
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {drivers.map((d) => (
+                  <div
+                    key={d.id}
+                    className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm">{d.name}</span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                            d.status === "aprobado"
+                              ? "bg-emerald-500/20 text-emerald-400"
+                              : d.status === "pendiente"
+                                ? "bg-amber-500/20 text-amber-400"
+                                : "bg-rose-500/20 text-rose-400"
+                          }`}
+                        >
+                          {d.status.toUpperCase()}
+                        </span>
+                      </div>
+                      <span className="text-xs text-amber-400 font-bold">★ {d.rating}</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs opacity-80">
+                      <div>
+                        📞 Tel: <strong className="text-white">{d.phone}</strong>
+                      </div>
+                      <div>
+                        🚗 Vehículo: <strong className="text-white">{d.vehicle}</strong>
+                      </div>
+                      <div>
+                        🆔 INE: <strong className="text-white font-mono">{d.ine}</strong>
+                      </div>
+                      <div>
+                        🏷️ Placas: <strong className="text-white font-mono">{d.plate}</strong>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-neutral-800 text-xs">
+                      <span className="opacity-60">Control de seguridad Acámbaro 2 Go</span>
+                      <div className="flex items-center gap-2">
+                        {d.status !== "aprobado" && (
                           <button
-                            onClick={() => addToCart(product, selectedLocal)}
-                            className="bg-primary text-primary-foreground px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 shadow-sm hover:opacity-90"
+                            onClick={() => updateDriverStatus(d.id, "aprobado")}
+                            className="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-bold text-[11px] flex items-center gap-1 hover:bg-emerald-700"
                           >
-                            <Plus className="w-4 h-4" /> Agregar
+                            <CheckCircle className="w-3.5 h-3.5" /> Aprobar
+                          </button>
+                        )}
+                        {d.status !== "suspendido" && (
+                          <button
+                            onClick={() => updateDriverStatus(d.id, "suspendido")}
+                            className="bg-rose-600 text-white px-2.5 py-1 rounded-lg font-bold text-[11px] flex items-center gap-1 hover:bg-rose-700"
+                          >
+                            <XCircle className="w-3.5 h-3.5" /> Suspender
                           </button>
                         )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: Mandado Libre */}
-        {activeTab === "mandado" && (
-          <div className="max-w-xl mx-auto space-y-6">
-            <div className="text-center space-y-2">
-              <div className="w-12 h-12 bg-primary/10 text-primary rounded-2xl mx-auto flex items-center justify-center">
-                <Sparkles className="w-6 h-6" />
-              </div>
-              <h2 className="text-2xl font-extrabold tracking-tight">
-                ¿Qué mandado necesitas en Acámbaro?
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Te hacemos el mandado que quieras: recoger un paquete, comprar tortillas calientes,
-                medicinas o pagar algún recibo.
-              </p>
-            </div>
-
-            {/* Quick Idea Chips */}
-            <div className="grid grid-cols-2 gap-2">
-              {ERRAND_IDEAS.map((idea) => {
-                const IconComponent = idea.icon;
-                return (
-                  <button
-                    key={idea.id}
-                    type="button"
-                    onClick={() => setMandadoDetail(idea.text)}
-                    className="p-3 bg-card rounded-xl border border-border text-left hover:border-primary transition-all flex items-center gap-2 text-xs font-medium shadow-sm"
-                  >
-                    <IconComponent className="w-4 h-4 text-primary flex-shrink-0" />
-                    <span className="truncate">{idea.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <form
-              onSubmit={handlePlaceMandado}
-              className="bg-card p-6 rounded-3xl border border-border shadow-sm space-y-4"
-            >
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                  ¿Qué mandado deseas? *
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={mandadoDetail}
-                  onChange={(e) => setMandadoDetail(e.target.value)}
-                  placeholder="Ej. Comprar 1 kilo de tortillas en el molino de la esquina y pasar a la farmacia..."
-                  className="w-full p-3 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                  ¿Dónde hay que recoger o comprar? (Opcional)
-                </label>
-                <input
-                  type="text"
-                  value={mandadoPickup}
-                  onChange={(e) => setMandadoPickup(e.target.value)}
-                  placeholder="Ej. Tienda Doña Mary en calle Hidalgo..."
-                  className="w-full p-3 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                  ¿A dónde lo entregamos? *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={mandadoAddress}
-                  onChange={(e) => setMandadoAddress(e.target.value)}
-                  placeholder="Tu dirección en Acámbaro..."
-                  className="w-full p-3 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-              </div>
-
-              <div className="bg-muted/50 p-3 rounded-xl text-xs text-muted-foreground flex items-center justify-between">
-                <span>Tarifa estimada de servicio:</span>
-                <span className="font-bold text-foreground">$50 MXN + costo de compra</span>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full bg-primary text-primary-foreground font-semibold py-3 rounded-xl shadow-md hover:opacity-90 transition-all flex items-center justify-center gap-2 text-sm"
-              >
-                <Send className="w-4 h-4" /> Solicitar Mandado Ahora
-              </button>
-            </form>
-          </div>
-        )}
-
-        {/* Tab 3: Pedidos */}
-        {activeTab === "pedidos" && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-2xl font-extrabold tracking-tight">Mis Pedidos y Entregas</h2>
-              <p className="text-sm text-muted-foreground">
-                Sigue el estado en tiempo real de tus pedidos en Acámbaro.
-              </p>
-            </div>
-
-            {orders.length === 0 ? (
-              <div className="text-center py-12 bg-card rounded-3xl border border-border p-8">
-                <ClipboardList className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
-                <h3 className="font-bold text-base">No tienes pedidos activos</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Explora los locales o pide un mandado para empezar.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {orders.map((order) => {
-                  const statusColors = {
-                    Pendiente: "bg-amber-500/10 text-amber-600 border-amber-500/30",
-                    Preparando: "bg-blue-500/10 text-blue-600 border-blue-500/30",
-                    "En camino": "bg-purple-500/10 text-purple-600 border-purple-500/30",
-                    Entregado: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30",
-                  };
-
-                  return (
-                    <div
-                      key={order.id}
-                      className="bg-card p-5 rounded-2xl border border-border shadow-sm space-y-4"
-                    >
-                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-base">Pedido #{order.id}</span>
-                          <span
-                            className={`text-xs px-2.5 py-0.5 rounded-full border font-medium ${statusColors[order.status]}`}
-                          >
-                            {order.status}
-                          </span>
-                        </div>
-                        <span className="text-xs text-muted-foreground">{order.createdAt}</span>
-                      </div>
-
-                      {order.kind === "local" ? (
-                        <div>
-                          <p className="text-xs font-bold text-primary mb-1">{order.localName}</p>
-                          <div className="text-sm space-y-1 bg-muted/40 p-3 rounded-xl">
-                            {order.items?.map((item, idx) => (
-                              <div key={idx} className="flex justify-between text-xs">
-                                <span>
-                                  {item.qty}x {item.name}
-                                </span>
-                                <span className="font-medium">${item.price * item.qty}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="bg-muted/40 p-3 rounded-xl text-xs space-y-1">
-                          <p className="font-semibold text-primary">Mandado Libre:</p>
-                          <p>{order.detail}</p>
-                          {order.pickup && (
-                            <p className="text-muted-foreground">Recoger en: {order.pickup}</p>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 border-t border-border text-xs">
-                        <div className="space-y-0.5">
-                          <p className="text-muted-foreground flex items-center gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-primary" /> {order.address}
-                          </p>
-                          {order.driver && (
-                            <p className="text-muted-foreground flex items-center gap-1">
-                              <Bike className="w-3.5 h-3.5 text-primary" /> Repartidor:{" "}
-                              <span className="font-semibold text-foreground">{order.driver}</span>
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-3 w-full sm:w-auto justify-between">
-                          <span className="font-bold text-sm">Total: ${order.total} MXN</span>
-                          {order.status !== "Entregado" && (
-                            <button
-                              onClick={() => updateOrderStatus(order.id, "Entregado")}
-                              className="bg-emerald-600 text-white px-3 py-1.5 rounded-xl font-medium text-xs hover:bg-emerald-700 transition-colors"
-                            >
-                              Marcar Entregado
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Tab 4: Gestión / Repartos */}
-        {activeTab === "gestion" && (
-          <div className="space-y-6">
-            <div className="bg-card p-6 rounded-3xl border border-border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div>
-                <span className="bg-primary/20 text-primary text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-                  Panel de Control y Repartidores
-                </span>
-                <h2 className="text-2xl font-extrabold tracking-tight mt-1">
-                  Gestión de Pedidos en Vivo
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Asigna repartidores y actualiza el estado de los pedidos de Acámbaro 2 Go.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="bg-muted px-3 py-2 rounded-xl text-xs font-semibold">
-                  Activos: {orders.filter((o) => o.status !== "Entregado").length}
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {orders.map((order) => (
-                <div
-                  key={order.id}
-                  className="bg-card p-5 rounded-2xl border border-border shadow-sm space-y-4"
-                >
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm">#{order.id}</span>
-                      <span className="text-xs bg-muted px-2 py-0.5 rounded-md font-medium">
-                        {order.kind === "local" ? order.localName : "Mandado"}
-                      </span>
-                    </div>
-
-                    {/* Status Changer */}
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {(["Pendiente", "Preparando", "En camino", "Entregado"] as const).map(
-                        (st) => (
-                          <button
-                            key={st}
-                            onClick={() => updateOrderStatus(order.id, st)}
-                            className={`text-xs px-2.5 py-1 rounded-lg font-medium transition-all ${
-                              order.status === st
-                                ? "bg-primary text-primary-foreground shadow-sm"
-                                : "bg-muted text-muted-foreground hover:text-foreground"
-                            }`}
-                          >
-                            {st}
-                          </button>
-                        ),
-                      )}
-                    </div>
                   </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-                  <p className="text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground">Entrega:</span> {order.address}
-                  </p>
-
-                  <div className="flex items-center justify-between pt-3 border-t border-border text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="text-muted-foreground font-medium">
-                        Repartidor asignado:
-                      </span>
+          {/* Tab 4: Gestión / Repartos */}
+          {activeTab === "gestion" && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold">Gestión de Repartos y Comisiones</h2>
+              <div className="space-y-3">
+                {orders.map((o) => (
+                  <div
+                    key={o.id}
+                    className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold">#{o.id}</span>
                       <select
-                        value={order.driver ?? REPARTIDORES[0]}
-                        onChange={(e) => assignDriver(order.id, e.target.value)}
-                        className="bg-muted border border-border rounded-lg px-2 py-1 font-semibold text-xs focus:outline-none"
+                        value={o.status}
+                        onChange={(e) => {
+                          const updated = orders.map((ord) =>
+                            ord.id === o.id
+                              ? { ...ord, status: e.target.value as Order["status"] }
+                              : ord,
+                          );
+                          setOrders(updated);
+                        }}
+                        className="bg-neutral-800 text-xs text-amber-400 font-bold px-2 py-1 rounded-lg border border-neutral-700 outline-none"
                       >
-                        {REPARTIDORES.map((rep) => (
-                          <option key={rep} value={rep}>
-                            {rep}
-                          </option>
-                        ))}
+                        <option value="Pendiente">Pendiente</option>
+                        <option value="Preparando">Preparando</option>
+                        <option value="En camino">En camino</option>
+                        <option value="Entregado">Entregado</option>
                       </select>
                     </div>
-                    <span className="font-bold text-sm">${order.total} MXN</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* Checkout Slide-over / Modal */}
-      {isCheckoutOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-card w-full max-w-lg rounded-t-3xl sm:rounded-3xl border border-border shadow-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-4">
-            <div className="p-4 border-b border-border flex items-center justify-between">
-              <h3 className="font-bold text-base flex items-center gap-2">
-                <ShoppingBag className="w-5 h-5 text-primary" /> Tu Carrito ({cartCount})
-              </h3>
-              <button
-                onClick={() => setIsCheckoutOpen(false)}
-                className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold hover:bg-muted/80"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-4 flex-1 overflow-y-auto space-y-3">
-              {cart.length > 0 && (
-                <div className="text-xs font-bold text-primary bg-primary/10 p-2 rounded-xl">
-                  Local: {cart[0].localName}
-                </div>
-              )}
-              <div className="space-y-2">
-                {cart.map((item) => (
-                  <div
-                    key={item.product.id}
-                    className="flex items-center justify-between bg-muted/40 p-3 rounded-xl text-sm"
-                  >
-                    <div>
-                      <p className="font-semibold text-xs">{item.product.name}</p>
-                      <p className="text-xs text-muted-foreground">${item.product.price} c/u</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => updateCartQty(item.product.id, -1)}
-                        className="w-6 h-6 bg-background rounded-md flex items-center justify-center text-xs shadow-sm"
-                      >
-                        -
-                      </button>
-                      <span className="text-xs font-bold w-4 text-center">{item.qty}</span>
-                      <button
-                        onClick={() => updateCartQty(item.product.id, 1)}
-                        className="w-6 h-6 bg-background rounded-md flex items-center justify-center text-xs shadow-sm"
-                      >
-                        +
-                      </button>
-                      <span className="font-bold text-xs w-12 text-right">
-                        ${item.product.price * item.qty}
+                    <p className="text-xs opacity-70">
+                      Entrega: {o.address} • Repartidor:{" "}
+                      <strong className="text-white">{o.driver}</strong> (Verificado ✓)
+                    </p>
+                    <div className="flex justify-between text-xs pt-2 border-t border-neutral-800">
+                      <span>Comisión plataforma: ${o.commission}</span>
+                      <span className="font-bold text-emerald-400">
+                        Ganancia socio: ${o.storeEarnings}
                       </span>
                     </div>
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+        </div>
 
-              <div className="pt-4 border-t border-border space-y-3">
+        {/* Floating Cart Checkout Bar */}
+        {cartCount > 0 && (
+          <div className="absolute bottom-20 left-4 right-4 bg-amber-400 text-black p-4 rounded-2xl flex items-center justify-between shadow-2xl z-40 animate-in slide-in-from-bottom-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider opacity-80">
+                {cart[0]?.localName}
+              </p>
+              <p className="font-black text-base">
+                {cartCount} productos • ${cartTotal} MXN
+              </p>
+            </div>
+            <button
+              onClick={() => setIsCheckoutOpen(true)}
+              className="bg-neutral-900 text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-md hover:bg-black transition-colors flex items-center gap-1.5"
+            >
+              Pagar <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Register Store Modal */}
+        {isRegisterStoreOpen && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800 text-white" : "bg-white border-slate-200 text-slate-900"} w-full max-w-md rounded-3xl border shadow-2xl p-6 space-y-5 animate-in fade-in`}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <StoreIcon className="w-5 h-5 text-amber-400" /> Registro Autogestionado de Local
+                </h3>
+                <button
+                  onClick={() => setIsRegisterStoreOpen(false)}
+                  className="w-8 h-8 rounded-full bg-neutral-800 text-white flex items-center justify-center text-xs"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleRegisterStore} className="space-y-3 text-xs">
                 <div>
-                  <label className="block text-xs font-semibold text-muted-foreground uppercase mb-1">
-                    Dirección de entrega en Acámbaro *
+                  <label className="block font-semibold mb-1 opacity-85">
+                    Nombre del establecimiento *
                   </label>
                   <input
                     type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-input bg-background text-xs font-medium focus:outline-none"
-                    placeholder="Calle, número, colonia..."
+                    required
+                    value={newStoreName}
+                    onChange={(e) => setNewStoreName(e.target.value)}
+                    placeholder="Ej. Antojitos Doña Lety"
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1 opacity-85">Categoría *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newStoreKind}
+                    onChange={(e) => setNewStoreKind(e.target.value)}
+                    placeholder="Ej. Taquería, Postres, Abarrotes..."
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1 opacity-85">Horario *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newStoreHours}
+                    onChange={(e) => setNewStoreHours(e.target.value)}
+                    placeholder="Ej. 10 am - 9 pm"
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1 opacity-85">
+                    Comisión por pedido (%) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={newStoreCommission}
+                    onChange={(e) => setNewStoreCommission(e.target.value)}
+                    placeholder="10"
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
                   />
                 </div>
 
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Subtotal</span>
-                    <span>${cartTotal}</span>
+                <button
+                  type="submit"
+                  className="w-full bg-amber-400 text-black font-extrabold py-3 rounded-2xl hover:bg-amber-300 transition-colors shadow-lg text-sm mt-3"
+                >
+                  Registrar mi Negocio
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Register Driver Modal (Alta segura de choferes) */}
+        {isRegisterDriverOpen && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800 text-white" : "bg-white border-slate-200 text-slate-900"} w-full max-w-md rounded-3xl border shadow-2xl p-6 space-y-4 animate-in fade-in`}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400" /> Registro Seguro de Repartidor
+                </h3>
+                <button
+                  onClick={() => setIsRegisterDriverOpen(false)}
+                  className="w-8 h-8 rounded-full bg-neutral-800 text-white flex items-center justify-center text-xs"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <p className="text-xs opacity-75">
+                Para garantizar la seguridad de los clientes en Acámbaro, requerimos identificación
+                oficial y datos vehiculares verificables.
+              </p>
+
+              <form onSubmit={handleRegisterDriver} className="space-y-3 text-xs">
+                <div>
+                  <label className="block font-semibold mb-1 opacity-85">Nombre completo *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newDriverName}
+                    onChange={(e) => setNewDriverName(e.target.value)}
+                    placeholder="Ej. Juan Pérez García"
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1 opacity-85">
+                    Teléfono / WhatsApp *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newDriverPhone}
+                    onChange={(e) => setNewDriverPhone(e.target.value)}
+                    placeholder="417 123 4567"
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block font-semibold mb-1 opacity-85">Vehículo *</label>
+                    <select
+                      value={newDriverVehicle}
+                      onChange={(e) => setNewDriverVehicle(e.target.value as any)}
+                      className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
+                    >
+                      <option value="Moto">Moto</option>
+                      <option value="Bicicleta">Bicicleta</option>
+                      <option value="Automóvil">Automóvil</option>
+                    </select>
                   </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Costo de envío</span>
-                    <span>$20</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-sm pt-2 border-t border-border text-foreground">
-                    <span>Total a pagar</span>
-                    <span>${cartTotal + 20} MXN</span>
+                  <div>
+                    <label className="block font-semibold mb-1 opacity-85">Placas</label>
+                    <input
+                      type="text"
+                      value={newDriverPlate}
+                      onChange={(e) => setNewDriverPlate(e.target.value)}
+                      placeholder="Ej. ACAM-99"
+                      className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
+                    />
                   </div>
                 </div>
-              </div>
-            </div>
+                <div>
+                  <label className="block font-semibold mb-1 opacity-85">
+                    Número de INE / Identificación Oficial *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newDriverIne}
+                    onChange={(e) => setNewDriverIne(e.target.value)}
+                    placeholder="Clave de elector INE..."
+                    className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
+                  />
+                </div>
 
-            <div className="p-4 border-t border-border bg-muted/20">
+                <button
+                  type="submit"
+                  className="w-full bg-emerald-600 text-white font-extrabold py-3 rounded-2xl hover:bg-emerald-700 transition-colors shadow-lg text-sm mt-3"
+                >
+                  Enviar Documentos para Validación
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Checkout Modal */}
+        {isCheckoutOpen && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800 text-white" : "bg-white border-slate-200 text-slate-900"} w-full max-w-md rounded-3xl border shadow-2xl p-6 space-y-5 animate-in fade-in`}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-lg">Método de Pago</h3>
+                <button
+                  onClick={() => setIsCheckoutOpen(false)}
+                  className="w-8 h-8 rounded-full bg-neutral-800 text-white flex items-center justify-center text-xs"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("efectivo")}
+                  className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${paymentMethod === "efectivo" ? "border-amber-400 bg-amber-400/10 text-amber-400" : "border-neutral-700 opacity-60"}`}
+                >
+                  <Bike className="w-5 h-5" /> Efectivo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("stripe")}
+                  className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${paymentMethod === "stripe" ? "border-amber-400 bg-amber-400/10 text-amber-400" : "border-neutral-700 opacity-60"}`}
+                >
+                  <CreditCard className="w-5 h-5" /> Stripe Card
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("spei")}
+                  className={`p-3 rounded-xl border text-xs font-bold flex flex-col items-center gap-1.5 transition-all ${paymentMethod === "spei" ? "border-amber-400 bg-amber-400/10 text-amber-400" : "border-neutral-700 opacity-60"}`}
+                >
+                  <Building2 className="w-5 h-5" /> SPEI
+                </button>
+              </div>
+
+              {paymentMethod === "stripe" && (
+                <div className="bg-neutral-800 p-4 rounded-2xl space-y-3 text-xs">
+                  <div className="flex items-center gap-2 text-amber-400 font-bold mb-1">
+                    <ShieldCheck className="w-4 h-4" /> Pago seguro con Tarjeta (Stripe)
+                  </div>
+                  <input
+                    type="text"
+                    value={stripeCard.number}
+                    onChange={(e) => setStripeCard({ ...stripeCard, number: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-neutral-900 border border-neutral-700 outline-none text-white font-mono"
+                    placeholder="Número de tarjeta"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={stripeCard.expiry}
+                      onChange={(e) => setStripeCard({ ...stripeCard, expiry: e.target.value })}
+                      className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-700 outline-none text-white font-mono"
+                      placeholder="MM/AA"
+                    />
+                    <input
+                      type="text"
+                      value={stripeCard.cvc}
+                      onChange={(e) => setStripeCard({ ...stripeCard, cvc: e.target.value })}
+                      className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-700 outline-none text-white font-mono"
+                      placeholder="CVC"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {paymentMethod === "spei" && (
+                <div className="bg-neutral-800 p-4 rounded-2xl space-y-2 text-xs text-neutral-300">
+                  <div className="flex items-center gap-2 text-amber-400 font-bold">
+                    <Building2 className="w-4 h-4" /> Transferencia Bancaria SPEI
+                  </div>
+                  <p>
+                    Banco: <strong className="text-white">BBVA México</strong>
+                  </p>
+                  <p>
+                    CLABE Interbancaria:{" "}
+                    <strong className="text-white font-mono">012180001234567890</strong>
+                  </p>
+                  <p>
+                    Beneficiario: <strong className="text-white">Acámbaro 2 Go S.A. de C.V.</strong>
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-1 text-xs pt-2">
+                <div className="flex justify-between opacity-70">
+                  <span>Subtotal</span>
+                  <span>${cartTotal} MXN</span>
+                </div>
+                <div className="flex justify-between opacity-70">
+                  <span>Envío</span>
+                  <span>$20 MXN</span>
+                </div>
+                <div className="flex justify-between font-bold text-sm pt-2 border-t border-neutral-800">
+                  <span>Total</span>
+                  <span className="text-amber-400">${cartTotal + 20} MXN</span>
+                </div>
+              </div>
+
               <button
                 onClick={handlePlaceOrder}
-                className="w-full bg-primary text-primary-foreground font-semibold py-3 rounded-xl shadow-md hover:opacity-90 transition-all text-sm flex items-center justify-center gap-2"
+                className="w-full bg-amber-400 text-black font-extrabold py-3 rounded-2xl hover:bg-amber-300 transition-colors shadow-lg text-sm"
               >
-                Confirmar Pedido (${cartTotal + 20} MXN) <ChevronRight className="w-4 h-4" />
+                Pagar ${cartTotal + 20} MXN y Confirmar
               </button>
             </div>
           </div>
+        )}
+
+        {/* Floating Bottom Tab Bar */}
+        <div className="absolute bottom-6 left-6 right-6 z-30">
+          <div
+            className={`${theme === "dark" ? "bg-neutral-900/90 border-neutral-800/80 text-neutral-400" : "bg-slate-900/90 border-slate-800 text-slate-300"} backdrop-blur-md border p-1.5 rounded-full flex items-center justify-around shadow-2xl`}
+          >
+            <button
+              onClick={() => {
+                setActiveTab("pedidos");
+                setSelectedLocal(null);
+              }}
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
+                activeTab === "pedidos" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
+              }`}
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>Pedir</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("mis-pedidos")}
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
+                activeTab === "mis-pedidos"
+                  ? "bg-amber-400 text-black shadow-md"
+                  : "hover:text-white"
+              }`}
+            >
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>Pedidos</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("dashboard")}
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
+                activeTab === "dashboard" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Local</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("repartidores")}
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
+                activeTab === "repartidores"
+                  ? "bg-amber-400 text-black shadow-md"
+                  : "hover:text-white"
+              }`}
+            >
+              <UserCheck className="w-3.5 h-3.5" />
+              <span>Choferes</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("gestion")}
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
+                activeTab === "gestion" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
+              }`}
+            >
+              <Bike className="w-3.5 h-3.5" />
+              <span>Gestión</span>
+            </button>
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
+
+const ERRAND_IDEAS = [
+  { id: "tienda", label: "Algo de la tienda", text: "De la tienda: " },
+  { id: "medicina", label: "Medicina de farmacia", text: "De la farmacia: " },
+  { id: "paquete", label: "Recoger un paquete", text: "Recoger un paquete en " },
+  { id: "recibo", label: "Pagar un recibo", text: "Pagar el recibo de " },
+];
