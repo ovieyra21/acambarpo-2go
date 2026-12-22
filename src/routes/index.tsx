@@ -57,6 +57,11 @@ import {
   CheckCircle,
   XCircle,
   UserCheck,
+  Wallet,
+  Map as MapIcon,
+  Bell,
+  Award,
+  Zap,
 } from "lucide-react";
 
 const app = initializeApp(firebaseConfig);
@@ -97,6 +102,8 @@ type Driver = {
   ine: string;
   status: "pendiente" | "aprobado" | "suspendido";
   rating: number;
+  balance: number;
+  totalDeliveries: number;
 };
 
 type CartItem = {
@@ -117,6 +124,7 @@ type Order = {
   total: number;
   commission: number;
   storeEarnings: number;
+  driverEarnings: number;
   status: "Pendiente" | "Preparando" | "En camino" | "Entregado";
   driver?: string;
   paymentMethod: "efectivo" | "stripe" | "spei";
@@ -183,6 +191,8 @@ const INITIAL_DRIVERS: Driver[] = [
     ine: "INE***7890",
     status: "aprobado",
     rating: 4.9,
+    balance: 850,
+    totalDeliveries: 34,
   },
   {
     id: "d2",
@@ -193,6 +203,8 @@ const INITIAL_DRIVERS: Driver[] = [
     ine: "INE***4512",
     status: "aprobado",
     rating: 4.8,
+    balance: 620,
+    totalDeliveries: 25,
   },
   {
     id: "d3",
@@ -203,6 +215,8 @@ const INITIAL_DRIVERS: Driver[] = [
     ine: "INE***9081",
     status: "aprobado",
     rating: 4.7,
+    balance: 940,
+    totalDeliveries: 41,
   },
 ];
 
@@ -210,7 +224,7 @@ export function AcambaroGoApp() {
   const [user, setUser] = useState<User | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeTab, setActiveTab] = useState<
-    "pedidos" | "mis-pedidos" | "dashboard" | "gestion" | "repartidores"
+    "pedidos" | "mis-pedidos" | "dashboard" | "gestion" | "repartidores" | "wallet" | "mapa"
   >("pedidos");
   const [selectedLocal, setSelectedLocal] = useState<LocalStore | null>(null);
   const [stores, setStores] = useState<LocalStore[]>(DEFAULT_LOCAL_STORES);
@@ -220,6 +234,7 @@ export function AcambaroGoApp() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [mandadoText, setMandadoText] = useState("");
   const [address, setAddress] = useState("Av. Hidalgo #120, Centro, Acámbaro");
+  const [userPoints, setUserPoints] = useState(150); // Cashback loyalty points
 
   // Checkout modal
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -237,7 +252,7 @@ export function AcambaroGoApp() {
   const [newStoreHours, setNewStoreHours] = useState("9 am - 10 pm");
   const [newStoreCommission, setNewStoreCommission] = useState("10");
 
-  // Driver registration modal (Alta de choferes con seguridad)
+  // Driver registration modal
   const [isRegisterDriverOpen, setIsRegisterDriverOpen] = useState(false);
   const [newDriverName, setNewDriverName] = useState("");
   const [newDriverPhone, setNewDriverPhone] = useState("");
@@ -249,6 +264,26 @@ export function AcambaroGoApp() {
   const [dashboardStoreId, setDashboardStoreId] = useState("tacos");
   const [newProdName, setNewProdName] = useState("");
   const [newProdPrice, setNewProdPrice] = useState("");
+
+  // Audio alert trigger for store owners
+  const playChime = () => {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+      osc.frequency.setValueAtTime(880, ctx.currentTime + 0.15); // A5
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.5);
+    } catch {
+      // AudioContext not allowed or supported
+    }
+  };
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -289,7 +324,8 @@ export function AcambaroGoApp() {
               total: 74,
               commission: 7.4,
               storeEarnings: 66.6,
-              status: "En camino",
+              driverEarnings: 30,
+              status: "Pendiente",
               driver: "Chuy Ramírez",
               paymentMethod: "efectivo",
               createdAt: new Date().toISOString(),
@@ -354,13 +390,14 @@ export function AcambaroGoApp() {
 
   const handlePlaceOrder = async () => {
     if (cart.length === 0) return;
+    playChime();
     const storeObj = stores.find((s) => s.name === cart[0].localName);
     const commRate = storeObj?.commissionRate ?? 10;
     const total = cartTotal + 20;
     const commission = Math.round(((cartTotal * commRate) / 100) * 100) / 100;
     const storeEarnings = Math.round((cartTotal - commission) * 100) / 100;
+    const driverEarnings = 35; // Attractive fixed delivery fee + tips for driver
 
-    // Pick a verified driver
     const approvedDrivers = drivers.filter((d) => d.status === "aprobado");
     const assignedDriverName =
       approvedDrivers.length > 0
@@ -376,7 +413,8 @@ export function AcambaroGoApp() {
       total,
       commission,
       storeEarnings,
-      status: "En camino",
+      driverEarnings,
+      status: "Pendiente", // Store owner can accept with 1 tap
       driver: assignedDriverName,
       paymentMethod,
       createdAt: new Date().toISOString(),
@@ -387,6 +425,10 @@ export function AcambaroGoApp() {
     } catch {
       setOrders([{ id: Math.random().toString(), ...newOrd }, ...orders]);
     }
+
+    // Earn cashback points (10% of total)
+    setUserPoints((prev) => prev + Math.round(cartTotal * 0.1));
+
     setCart([]);
     setIsCheckoutOpen(false);
     setActiveTab("mis-pedidos");
@@ -395,6 +437,7 @@ export function AcambaroGoApp() {
   const handleMandadoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mandadoText.trim()) return;
+    playChime();
     const approvedDrivers = drivers.filter((d) => d.status === "aprobado");
     const assignedDriverName =
       approvedDrivers.length > 0 ? approvedDrivers[0].name : "Chuy Ramírez";
@@ -407,7 +450,8 @@ export function AcambaroGoApp() {
       total: 50,
       commission: 10,
       storeEarnings: 40,
-      status: "Preparando",
+      driverEarnings: 40,
+      status: "Pendiente",
       driver: assignedDriverName,
       paymentMethod: "efectivo",
       createdAt: new Date().toISOString(),
@@ -420,6 +464,14 @@ export function AcambaroGoApp() {
     }
     setMandadoText("");
     setActiveTab("mis-pedidos");
+  };
+
+  const acceptOrderOneTap = (orderId: string) => {
+    playChime();
+    const updated = orders.map((o) =>
+      o.id === orderId ? { ...o, status: "Preparando" as const } : o,
+    );
+    setOrders(updated);
   };
 
   const handleRegisterStore = (e: React.FormEvent) => {
@@ -452,8 +504,10 @@ export function AcambaroGoApp() {
       vehicle: newDriverVehicle,
       plate: newDriverPlate || "Sin placa",
       ine: newDriverIne,
-      status: "pendiente", // requiere aprobación del administrador por seguridad
+      status: "pendiente",
       rating: 5.0,
+      balance: 0,
+      totalDeliveries: 0,
     };
     setDrivers([...drivers, newD]);
     setIsRegisterDriverOpen(false);
@@ -461,9 +515,7 @@ export function AcambaroGoApp() {
     setNewDriverPhone("");
     setNewDriverPlate("");
     setNewDriverIne("");
-    alert(
-      "¡Registro de repartidor enviado! El equipo de seguridad validará tus documentos (INE y vehículo) para activarte.",
-    );
+    alert("¡Registro enviado! Tu perfil de repartidor está en validación de seguridad.");
   };
 
   const updateDriverStatus = (id: string, status: Driver["status"]) => {
@@ -505,7 +557,7 @@ export function AcambaroGoApp() {
         <div className="bg-[#FFC107] text-neutral-900 pt-10 px-6 pb-6 rounded-b-[32px] shadow-lg">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-extrabold tracking-[2px] uppercase opacity-80">
-              ACÁMBARO GO • SEGURIDAD FLETA
+              ACÁMBARO GO • EN VIVO
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -532,7 +584,7 @@ export function AcambaroGoApp() {
               )}
             </div>
           </div>
-          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+          <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <h1 className="text-[26px] font-black tracking-tight leading-tight text-[#1E293B]">
               ¿Qué te traemos?
             </h1>
@@ -547,9 +599,19 @@ export function AcambaroGoApp() {
                 onClick={() => setIsRegisterDriverOpen(true)}
                 className="bg-emerald-700 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold shadow-md hover:bg-emerald-800 transition-colors flex items-center gap-1"
               >
-                <ShieldCheck className="w-3 h-3" /> Ser Repartidor
+                <ShieldCheck className="w-3 h-3" /> Chofer
               </button>
             </div>
+          </div>
+
+          {/* Loyalty Cashback Points Banner */}
+          <div className="bg-white/90 backdrop-blur-sm rounded-xl p-2.5 px-3 flex items-center justify-between shadow-sm text-xs mb-3 text-neutral-900 font-bold">
+            <span className="flex items-center gap-1.5">
+              <Award className="w-4 h-4 text-amber-600" /> GoPoints (Cashback):
+            </span>
+            <span className="bg-amber-400 text-black px-2 py-0.5 rounded-lg">
+              {userPoints} pts ($15 desc.)
+            </span>
           </div>
 
           {/* Search / Mandado Bar */}
@@ -579,30 +641,38 @@ export function AcambaroGoApp() {
           {/* Tab 1: Pedir (Home view) */}
           {activeTab === "pedidos" && (
             <>
-              {/* Active Order Widget */}
+              {/* Active Order & Live Map Tracking Widget */}
               {activeOrder && (
                 <div
-                  onClick={() => setActiveTab("mis-pedidos")}
-                  className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-slate-100 border-slate-200"} border p-4 rounded-2xl space-y-3 cursor-pointer hover:border-amber-400/50 transition-all shadow-lg`}
+                  onClick={() => setActiveTab("mapa")}
+                  className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-slate-100 border-slate-200"} border p-4 rounded-2xl space-y-3 cursor-pointer hover:border-amber-400/50 transition-all shadow-lg relative overflow-hidden`}
                 >
+                  <div className="absolute top-0 right-0 bg-emerald-500 text-black text-[10px] font-black px-3 py-1 rounded-bl-xl uppercase tracking-wider flex items-center gap-1">
+                    <Zap className="w-3 h-3" /> GPS En Vivo
+                  </div>
+
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-base">{activeOrder.status}</span>
-                    <span className="text-xs opacity-70">En curso</span>
+                    <span className="text-xs opacity-70">Toca para ver Mapa</span>
                   </div>
 
                   <div className="grid grid-cols-4 gap-1.5 h-1.5">
                     <div className="bg-amber-400 rounded-full"></div>
-                    <div className="bg-amber-400 rounded-full"></div>
-                    <div className="bg-amber-400 rounded-full animate-pulse"></div>
-                    <div className="bg-neutral-700 dark:bg-neutral-700 bg-slate-300 rounded-full"></div>
+                    <div
+                      className={`rounded-full ${activeOrder.status !== "Pendiente" ? "bg-amber-400" : "bg-neutral-700"}`}
+                    ></div>
+                    <div
+                      className={`rounded-full ${activeOrder.status === "En camino" ? "bg-amber-400 animate-pulse" : "bg-neutral-700"}`}
+                    ></div>
+                    <div className="bg-neutral-700 rounded-full"></div>
                   </div>
 
                   <div className="flex items-center justify-between pt-1 text-xs opacity-80">
                     <span className="truncate">
-                      {activeOrder.kind === "local" ? activeOrder.localName : "Mandado"}
-                      {activeOrder.driver ? `, con ${activeOrder.driver} (Verificado ✓)` : ""}
+                      {activeOrder.kind === "local" ? activeOrder.localName : "Mandado"} •
+                      Repartidor: <strong className="text-white">{activeOrder.driver}</strong>
                     </span>
-                    <ChevronRight className="w-4 h-4 flex-shrink-0" />
+                    <MapIcon className="w-4 h-4 text-amber-400 flex-shrink-0" />
                   </div>
                 </div>
               )}
@@ -780,13 +850,55 @@ export function AcambaroGoApp() {
             </div>
           )}
 
-          {/* Tab 3: Store Owner Dashboard */}
+          {/* Tab 6: Live GPS Tracking Map (Nuevo) */}
+          {activeTab === "mapa" && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <MapIcon className="w-5 h-5 text-amber-400" /> Rastreo GPS en Vivo
+              </h2>
+              <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-4 space-y-4 text-xs">
+                <div className="h-48 rounded-xl bg-neutral-950 border border-neutral-800 flex flex-col items-center justify-center relative overflow-hidden">
+                  {/* Simulated map background grid */}
+                  <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]"></div>
+
+                  {/* Route line simulation */}
+                  <div className="absolute w-3/4 h-1 bg-amber-400/40 rounded-full top-1/2 -translate-y-1/2"></div>
+
+                  {/* Store marker */}
+                  <div className="absolute left-6 top-1/2 -translate-y-1/2 bg-amber-400 text-black px-2.5 py-1 rounded-lg font-bold text-[10px] flex items-center gap-1 shadow-lg">
+                    <Store className="w-3 h-3" /> Local
+                  </div>
+
+                  {/* Moving Driver marker */}
+                  <div className="absolute left-1/2 top-1/2 -translate-y-1/2 -translate-x-1/2 bg-emerald-500 text-black px-3 py-1.5 rounded-full font-black text-[11px] flex items-center gap-1.5 shadow-xl animate-bounce">
+                    <Bike className="w-4 h-4" /> {activeOrder?.driver || "Chuy"} (En camino)
+                  </div>
+
+                  {/* Destination marker */}
+                  <div className="absolute right-6 top-1/2 -translate-y-1/2 bg-blue-600 text-white px-2.5 py-1 rounded-lg font-bold text-[10px] flex items-center gap-1 shadow-lg">
+                    <MapPin className="w-3 h-3" /> Tu Casa
+                  </div>
+                </div>
+
+                <div className="space-y-1 bg-neutral-950 p-3 rounded-xl border border-neutral-800">
+                  <p className="font-bold text-sm text-amber-400">Entrega estimada: 12 - 18 min</p>
+                  <p className="opacity-70">
+                    Dirección: {activeOrder?.address || "Av. Hidalgo #120, Centro"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Tab 3: Store Owner Dashboard with One-Tap Sound Notification */}
           {activeTab === "dashboard" && (
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-bold">Panel de Socio Local</h2>
-                  <p className="text-xs opacity-70">Gestiona tu tienda y productos autónomamente</p>
+                  <p className="text-xs opacity-70">
+                    Acepta pedidos con 1 toque y gestiona tu menú
+                  </p>
                 </div>
                 <select
                   value={dashboardStoreId}
@@ -801,13 +913,53 @@ export function AcambaroGoApp() {
                 </select>
               </div>
 
+              {/* Incoming Orders Alert Banner */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold flex items-center gap-1.5 text-amber-400">
+                  <Bell className="w-4 h-4 animate-bounce" /> Pedidos Nuevos (Alerta de Sonido
+                  Activa)
+                </h3>
+                {orders.filter((o) => o.status === "Pendiente").length === 0 ? (
+                  <p className="text-xs opacity-60 bg-neutral-900 p-3 rounded-xl border border-neutral-800">
+                    No hay pedidos pendientes de aceptación en este momento.
+                  </p>
+                ) : (
+                  orders
+                    .filter((o) => o.status === "Pendiente")
+                    .map((o) => (
+                      <div
+                        key={o.id}
+                        className="bg-amber-400/10 border border-amber-400/40 p-4 rounded-2xl space-y-3"
+                      >
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold text-amber-400">
+                            Pedido #{o.id} • ${o.total} MXN
+                          </span>
+                          <span className="text-[10px] bg-amber-400 text-black font-bold px-2 py-0.5 rounded-full">
+                            NUEVO
+                          </span>
+                        </div>
+                        <p className="text-xs">
+                          {o.kind === "local" ? o.localName : "Mandado"}: {o.detail || o.address}
+                        </p>
+                        <button
+                          onClick={() => acceptOrderOneTap(o.id)}
+                          className="w-full bg-amber-400 text-black font-extrabold py-2.5 rounded-xl text-xs hover:bg-amber-300 transition-colors shadow-md flex items-center justify-center gap-1.5"
+                        >
+                          <CheckCircle className="w-4 h-4" /> Aceptar Pedido con 1 Toque
+                        </button>
+                      </div>
+                    ))
+                )}
+              </div>
+
               {/* Add Product Form */}
               <form
                 onSubmit={handleAddProduct}
                 className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
               >
                 <h3 className="text-sm font-bold flex items-center gap-1.5">
-                  <Plus className="w-4 h-4 text-amber-400" /> Agregar platillo a tu menú
+                  <Plus className="w-4 h-4 text-amber-400" /> Agregar platillo o producto
                 </h3>
                 <div className="space-y-2">
                   <input
@@ -871,7 +1023,67 @@ export function AcambaroGoApp() {
             </div>
           )}
 
-          {/* Tab 5: Repartidores & Seguridad (Alta y validación de choferes) */}
+          {/* Tab 5: Driver Earnings Wallet & Incentive Scheme (Monedero Repartidores) */}
+          {activeTab === "wallet" && (
+            <div className="space-y-5">
+              <div
+                className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-5 rounded-3xl border space-y-4`}
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                      Monedero Repartidor
+                    </span>
+                    <h2 className="text-2xl font-black mt-0.5">$850.00 MXN</h2>
+                  </div>
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+                    <Wallet className="w-6 h-6" />
+                  </div>
+                </div>
+
+                <div className="bg-emerald-500/10 border border-emerald-500/30 p-3.5 rounded-2xl text-xs space-y-1.5">
+                  <p className="font-bold text-emerald-400 flex items-center gap-1">
+                    <Zap className="w-4 h-4" /> ¡Esquema de Comisiones Atractivo!
+                  </p>
+                  <p className="opacity-90">
+                    Ganas <strong>$35 por entrega fija + 100% de propinas</strong>. Cobra directo en
+                    efectivo o retira a tu cuenta bancaria al instante. ¡Más rentable que WhatsApp!
+                  </p>
+                </div>
+
+                <button
+                  onClick={() =>
+                    alert("Solicitud de retiro enviada a tu cuenta CLABE registrada. ¡Listo!")
+                  }
+                  className="w-full bg-emerald-600 text-white font-extrabold py-3 rounded-2xl hover:bg-emerald-700 transition-colors shadow-lg text-sm"
+                >
+                  Retirar Saldo Disponible
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-sm font-bold opacity-80">Flota y Estado de Choferes</h3>
+                {drivers.map((d) => (
+                  <div
+                    key={d.id}
+                    className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-2`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-sm">{d.name}</span>
+                      <span className="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-bold">
+                        {d.totalDeliveries} entregas ($35 c/u)
+                      </span>
+                    </div>
+                    <p className="text-xs opacity-70">
+                      Vehículo: {d.vehicle} • Placa: {d.plate} • Tel: {d.phone}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tab Repartidores (Alta) */}
           {activeTab === "repartidores" && (
             <div className="space-y-5">
               <div className="flex items-center justify-between">
@@ -879,9 +1091,7 @@ export function AcambaroGoApp() {
                   <h2 className="text-xl font-bold flex items-center gap-2">
                     <ShieldCheck className="w-5 h-5 text-emerald-400" /> Seguridad de Repartidores
                   </h2>
-                  <p className="text-xs opacity-70">
-                    Control estricto de identidad, INE y vehículos
-                  </p>
+                  <p className="text-xs opacity-70">Validación de INE y vehículos</p>
                 </div>
                 <button
                   onClick={() => setIsRegisterDriverOpen(true)}
@@ -931,7 +1141,7 @@ export function AcambaroGoApp() {
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-neutral-800 text-xs">
-                      <span className="opacity-60">Control de seguridad Acámbaro 2 Go</span>
+                      <span className="opacity-60">Control de seguridad</span>
                       <div className="flex items-center gap-2">
                         {d.status !== "aprobado" && (
                           <button
@@ -992,7 +1202,7 @@ export function AcambaroGoApp() {
                       <strong className="text-white">{o.driver}</strong> (Verificado ✓)
                     </p>
                     <div className="flex justify-between text-xs pt-2 border-t border-neutral-800">
-                      <span>Comisión plataforma: ${o.commission}</span>
+                      <span>Comisión app: ${o.commission}</span>
                       <span className="font-bold text-emerald-400">
                         Ganancia socio: ${o.storeEarnings}
                       </span>
@@ -1103,7 +1313,7 @@ export function AcambaroGoApp() {
           </div>
         )}
 
-        {/* Register Driver Modal (Alta segura de choferes) */}
+        {/* Register Driver Modal */}
         {isRegisterDriverOpen && (
           <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
             <div
@@ -1120,11 +1330,6 @@ export function AcambaroGoApp() {
                   ✕
                 </button>
               </div>
-
-              <p className="text-xs opacity-75">
-                Para garantizar la seguridad de los clientes en Acámbaro, requerimos identificación
-                oficial y datos vehiculares verificables.
-              </p>
 
               <form onSubmit={handleRegisterDriver} className="space-y-3 text-xs">
                 <div>
@@ -1324,52 +1529,50 @@ export function AcambaroGoApp() {
                 setActiveTab("pedidos");
                 setSelectedLocal(null);
               }}
-              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[9px] font-bold transition-all ${
                 activeTab === "pedidos" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
               }`}
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
+              <ShoppingBag className="w-3 h-3" />
               <span>Pedir</span>
             </button>
             <button
-              onClick={() => setActiveTab("mis-pedidos")}
-              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
-                activeTab === "mis-pedidos"
-                  ? "bg-amber-400 text-black shadow-md"
-                  : "hover:text-white"
+              onClick={() => setActiveTab("mapa")}
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[9px] font-bold transition-all ${
+                activeTab === "mapa" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
               }`}
             >
-              <ClipboardList className="w-3.5 h-3.5" />
-              <span>Pedidos</span>
+              <MapIcon className="w-3 h-3" />
+              <span>GPS</span>
             </button>
             <button
               onClick={() => setActiveTab("dashboard")}
-              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[9px] font-bold transition-all ${
                 activeTab === "dashboard" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
               }`}
             >
-              <Store className="w-3.5 h-3.5" />
-              <span>Local</span>
+              <Store className="w-3 h-3" />
+              <span>Tienda</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("wallet")}
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[9px] font-bold transition-all ${
+                activeTab === "wallet" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
+              }`}
+            >
+              <Wallet className="w-3 h-3" />
+              <span>Billetera</span>
             </button>
             <button
               onClick={() => setActiveTab("repartidores")}
-              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
+              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[9px] font-bold transition-all ${
                 activeTab === "repartidores"
                   ? "bg-amber-400 text-black shadow-md"
                   : "hover:text-white"
               }`}
             >
-              <UserCheck className="w-3.5 h-3.5" />
+              <UserCheck className="w-3 h-3" />
               <span>Choferes</span>
-            </button>
-            <button
-              onClick={() => setActiveTab("gestion")}
-              className={`flex-1 py-2.5 rounded-full flex items-center justify-center gap-1 text-[10px] font-bold transition-all ${
-                activeTab === "gestion" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
-              }`}
-            >
-              <Bike className="w-3.5 h-3.5" />
-              <span>Gestión</span>
             </button>
           </div>
         </div>
