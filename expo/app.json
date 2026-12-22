@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Acámbaro Go",
+    "slug": "p9e6acacea94c45018df12d6a1d6df2de",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "p9e6acacea94c45018df12d6a1d6df2de",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
+      "bundleIdentifier": "app.p9e6acacea94c45018df12d6a1d6df2de"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "./plugins/lovable-android-min-sdk",
+      "expo-router",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font"
+    ],
+    "android": {
+      "package": "app.p9e6acacea94c45018df12d6a1d6df2de"
+    }
+  }
+}
