@@ -64,6 +64,9 @@ import {
   Zap,
   Navigation,
   Compass,
+  Star,
+  History,
+  TrendingUp,
 } from "lucide-react";
 
 const app = initializeApp(firebaseConfig);
@@ -104,8 +107,8 @@ type Driver = {
   ine: string;
   status: "pendiente" | "aprobado" | "suspendido";
   rating: number;
-  balance: number;
   totalDeliveries: number;
+  balance: number;
 };
 
 type CartItem = {
@@ -132,6 +135,8 @@ type Order = {
   status: "Pendiente" | "Preparando" | "En camino" | "Entregado";
   driver?: string;
   paymentMethod: "efectivo" | "stripe" | "spei";
+  rating?: number;
+  review?: string;
   createdAt: string;
 };
 
@@ -205,8 +210,8 @@ const INITIAL_DRIVERS: Driver[] = [
     ine: "INE***7890",
     status: "aprobado",
     rating: 4.9,
-    balance: 850,
     totalDeliveries: 34,
+    balance: 850,
   },
   {
     id: "d2",
@@ -217,8 +222,8 @@ const INITIAL_DRIVERS: Driver[] = [
     ine: "INE***4512",
     status: "aprobado",
     rating: 4.8,
-    balance: 620,
     totalDeliveries: 25,
+    balance: 620,
   },
   {
     id: "d3",
@@ -229,8 +234,8 @@ const INITIAL_DRIVERS: Driver[] = [
     ine: "INE***9081",
     status: "aprobado",
     rating: 4.7,
-    balance: 940,
     totalDeliveries: 41,
+    balance: 940,
   },
 ];
 
@@ -241,6 +246,7 @@ export function AcambaroGoApp() {
     | "pedidos"
     | "mis-pedidos"
     | "moto"
+    | "historial"
     | "dashboard"
     | "gestion"
     | "repartidores"
@@ -257,11 +263,15 @@ export function AcambaroGoApp() {
   const [address, setAddress] = useState("Av. Hidalgo #120, Centro, Acámbaro");
   const [userPoints, setUserPoints] = useState(150);
 
-  // Moto taxi form state with dynamic fare calculation
+  // Rating modal state
+  const [ratingModalOrder, setRatingModalOrder] = useState<Order | null>(null);
+  const [selectedStars, setSelectedStars] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+
+  // Moto taxi form state
   const [motoOrigin, setMotoOrigin] = useState(ACAMBARO_ZONES[0].name);
   const [motoDest, setMotoDest] = useState(ACAMBARO_ZONES[1].name);
 
-  // Calculated fare based on zone distance factors
   const calculateMotoFare = () => {
     const origObj = ACAMBARO_ZONES.find((z) => z.name === motoOrigin) || ACAMBARO_ZONES[0];
     const destObj = ACAMBARO_ZONES.find((z) => z.name === motoDest) || ACAMBARO_ZONES[1];
@@ -296,6 +306,9 @@ export function AcambaroGoApp() {
   const [newDriverVehicle, setNewDriverVehicle] = useState<Driver["vehicle"]>("Moto");
   const [newDriverPlate, setNewDriverPlate] = useState("");
   const [newDriverIne, setNewDriverIne] = useState("");
+  const [dashboardDriverId, setDashboardDriverId] = useState("chuy");
+  const [isCommissionConfigOpen, setIsCommissionConfigOpen] = useState(false);
+  const [simulatedFare, setSimulatedFare] = useState("65");
 
   // Store dashboard
   const [dashboardStoreId, setDashboardStoreId] = useState("tacos");
@@ -304,7 +317,10 @@ export function AcambaroGoApp() {
 
   const playChime = () => {
     try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
@@ -353,17 +369,19 @@ export function AcambaroGoApp() {
             {
               id: "ORD-991",
               userId: "demo",
-              kind: "local",
-              localName: "Tacos El Güero",
-              items: [{ name: "Taco al pastor", price: 18, qty: 3 }],
-              address: "Centro, Acámbaro",
-              total: 74,
-              commission: 7.4,
-              storeEarnings: 66.6,
-              driverEarnings: 30,
-              status: "Pendiente",
+              kind: "moto",
+              origin: "Centro Histórico",
+              destination: "Central de Autobuses",
+              address: "De Centro a Central",
+              total: 45,
+              commission: 5,
+              storeEarnings: 0,
+              driverEarnings: 40,
+              status: "Entregado",
               driver: "Chuy Ramírez",
               paymentMethod: "efectivo",
+              rating: 5,
+              review: "Excelente servicio, muy rápido y seguro.",
               createdAt: new Date().toISOString(),
             },
           ]);
@@ -535,6 +553,15 @@ export function AcambaroGoApp() {
     setActiveTab("mapa");
   };
 
+  const submitRating = (orderId: string, stars: number, review: string) => {
+    const updated = orders.map((o) => (o.id === orderId ? { ...o, rating: stars, review } : o));
+    setOrders(updated);
+    setRatingModalOrder(null);
+    alert(
+      "¡Gracias por calificar tu viaje! Tu opinión ayuda a mantener la seguridad en Acámbaro 2 Go.",
+    );
+  };
+
   const acceptOrderOneTap = (orderId: string) => {
     playChime();
     const updated = orders.map((o) =>
@@ -575,8 +602,8 @@ export function AcambaroGoApp() {
       ine: newDriverIne,
       status: "pendiente",
       rating: 5.0,
-      balance: 0,
       totalDeliveries: 0,
+      balance: 0,
     };
     setDrivers([...drivers, newD]);
     setIsRegisterDriverOpen(false);
@@ -922,7 +949,7 @@ export function AcambaroGoApp() {
                     )}
                     <div className="flex justify-between items-center text-xs opacity-70 pt-2 border-t border-neutral-800 dark:border-neutral-800 border-slate-100">
                       <span>
-                        Chofer: <strong className="text-white">{o.driver}</strong> (Verificado ✓)
+                        Chofer: <strong className="text-white">{o.driver}</strong>
                       </span>
                       <span className="font-bold text-amber-500 dark:text-amber-400">
                         ${o.total} MXN
@@ -934,7 +961,68 @@ export function AcambaroGoApp() {
             </div>
           )}
 
-          {/* Tab: Viaje en Moto (DiDi Moto / Uber Moto style for Acámbaro with map selection & dynamic fare) */}
+          {/* Tab: Historial y Calificación de Viajes (Nuevo) */}
+          {activeTab === "historial" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold flex items-center gap-2">
+                    <History className="w-5 h-5 text-amber-400" /> Historial y Calificaciones
+                  </h2>
+                  <p className="text-xs opacity-70">Viajes completados y reseñas de usuarios</p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {orders.map((o) => (
+                  <div
+                    key={o.id}
+                    className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-xs uppercase tracking-wider text-amber-400">
+                        {o.kind === "moto" ? "🛵 Viaje en Moto" : "📦 Pedido / Mandado"}
+                      </span>
+                      <span className="text-[11px] opacity-60">#{o.id}</span>
+                    </div>
+
+                    {o.kind === "moto" ? (
+                      <div className="text-xs space-y-1">
+                        <p className="font-semibold">De: {o.origin}</p>
+                        <p className="font-semibold">A: {o.destination}</p>
+                      </div>
+                    ) : (
+                      <p className="text-xs font-semibold">{o.localName || o.detail}</p>
+                    )}
+
+                    <div className="flex items-center justify-between pt-2 border-t border-neutral-800 text-xs">
+                      <div>
+                        <p className="opacity-70">
+                          Chofer: <strong className="text-white">{o.driver}</strong>
+                        </p>
+                        <p className="text-amber-400 font-bold">${o.total} MXN</p>
+                      </div>
+
+                      {o.rating ? (
+                        <div className="flex items-center gap-1 bg-amber-400/10 px-2.5 py-1 rounded-xl text-amber-400 font-bold">
+                          <Star className="w-3.5 h-3.5 fill-amber-400" /> {o.rating}.0
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setRatingModalOrder(o)}
+                          className="bg-amber-400 text-black px-3 py-1.5 rounded-xl font-bold text-xs hover:bg-amber-300 transition-colors shadow-sm flex items-center gap-1"
+                        >
+                          <Star className="w-3.5 h-3.5" /> Calificar Viaje
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Tab: Viaje en Moto */}
           {activeTab === "moto" && (
             <div className="space-y-5">
               <div className="bg-gradient-to-r from-emerald-600/20 to-teal-600/20 p-5 rounded-3xl border border-emerald-500/30 space-y-2">
@@ -948,7 +1036,6 @@ export function AcambaroGoApp() {
                 </p>
               </div>
 
-              {/* Interactive Visual Map Preview */}
               <div className="h-40 rounded-2xl bg-neutral-950 border border-neutral-800 relative overflow-hidden flex items-center justify-center">
                 <div className="absolute inset-0 opacity-25 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:20px_20px]"></div>
                 <div className="absolute flex flex-col items-center gap-1 text-emerald-400 text-xs font-bold animate-pulse">
@@ -1244,15 +1331,15 @@ export function AcambaroGoApp() {
             </div>
           )}
 
-          {/* Tab Repartidores (Alta) */}
+          {/* Tab Repartidores / Panel de Control para Repartidores */}
           {activeTab === "repartidores" && (
             <div className="space-y-5">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-bold flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-emerald-400" /> Seguridad de Repartidores
+                    <Bike className="w-5 h-5 text-emerald-400" /> Panel de Choferes
                   </h2>
-                  <p className="text-xs opacity-70">Validación de INE y vehículos</p>
+                  <p className="text-xs opacity-70">Estadísticas, comisiones y viajes en moto</p>
                 </div>
                 <button
                   onClick={() => setIsRegisterDriverOpen(true)}
@@ -1262,69 +1349,186 @@ export function AcambaroGoApp() {
                 </button>
               </div>
 
-              <div className="space-y-3">
+              {/* Driver Selector */}
+              <div className="flex gap-2 overflow-x-auto pb-1">
                 {drivers.map((d) => (
-                  <div
+                  <button
                     key={d.id}
-                    className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+                    onClick={() => setDashboardDriverId(d.id)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
+                      dashboardDriverId === d.id
+                        ? "bg-emerald-500 text-black shadow-lg"
+                        : theme === "dark"
+                          ? "bg-neutral-900 border border-neutral-800 text-neutral-300"
+                          : "bg-white border border-slate-200 text-slate-700 shadow-sm"
+                    }`}
                   >
-                    <div className="flex justify-between items-center">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm">{d.name}</span>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                            d.status === "aprobado"
-                              ? "bg-emerald-500/20 text-emerald-400"
-                              : d.status === "pendiente"
-                                ? "bg-amber-500/20 text-amber-400"
-                                : "bg-rose-500/20 text-rose-400"
-                          }`}
-                        >
-                          {d.status.toUpperCase()}
+                    <span>🛵 {d.name}</span>
+                    <span className="text-[10px] opacity-75">({d.vehicle})</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Selected Driver Stats Overview */}
+              {(() => {
+                const currentDriver = drivers.find((d) => d.id === dashboardDriverId) ||
+                  drivers[0] || {
+                    id: "d1",
+                    name: "Chuy Ramírez",
+                    phone: "417 111 2233",
+                    vehicle: "Moto",
+                    plate: "ACAM-01",
+                    ine: "INE123456789",
+                    status: "aprobado",
+                    rating: 4.9,
+                  };
+
+                const totalTrips = 48;
+                const totalKm = 192;
+                const estEarningsWeek = 2850;
+                const estEarningsToday = 480;
+
+                return (
+                  <div className="space-y-4">
+                    {/* Status & Rating Banner */}
+                    <div
+                      className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+                    >
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-sm">{currentDriver.name}</h3>
+                          <span className="text-[10px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-bold uppercase">
+                            {currentDriver.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-amber-400 font-bold text-xs bg-amber-400/10 px-2 py-1 rounded-lg">
+                          <Star className="w-3.5 h-3.5 fill-amber-400" /> {currentDriver.rating}{" "}
+                          (124 viajes)
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-neutral-800 text-center">
+                        <div className="p-2 rounded-xl bg-neutral-800/50">
+                          <p className="text-[10px] opacity-60">Viajes Totales</p>
+                          <p className="text-sm font-black text-emerald-400">{totalTrips}</p>
+                        </div>
+                        <div className="p-2 rounded-xl bg-neutral-800/50">
+                          <p className="text-[10px] opacity-60">Km Recorridos</p>
+                          <p className="text-sm font-black text-amber-400">{totalKm} km</p>
+                        </div>
+                        <div className="p-2 rounded-xl bg-neutral-800/50">
+                          <p className="text-[10px] opacity-60">Horas Conectado</p>
+                          <p className="text-sm font-black text-blue-400">34 hrs</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Estimated Earnings Card */}
+                    <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white p-5 rounded-3xl shadow-xl space-y-3">
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs uppercase font-black tracking-wider opacity-90">
+                          Ganancias Estimadas
+                        </span>
+                        <Wallet className="w-5 h-5 text-emerald-200" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <p className="text-xs opacity-75">Hoy</p>
+                          <p className="text-2xl font-black">
+                            ${estEarningsToday} <span className="text-xs font-normal">MXN</span>
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs opacity-75">Esta Semana</p>
+                          <p className="text-2xl font-black">
+                            ${estEarningsWeek} <span className="text-xs font-normal">MXN</span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="pt-2 border-t border-white/20 flex justify-between text-[11px] opacity-90">
+                        <span>Efectivo cobrado: $1,400</span>
+                        <span>Pago vía App / Tarjeta: $1,450</span>
+                      </div>
+                    </div>
+
+                    {/* Commission Scheme Widget */}
+                    <div
+                      className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-bold text-sm flex items-center gap-1.5">
+                          <TrendingUp className="w-4 h-4 text-amber-400" /> Esquema de Comisiones &
+                          Bonos
+                        </h4>
+                        <span className="text-[10px] bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full font-bold">
+                          85% Chofer / 15% App
                         </span>
                       </div>
-                      <span className="text-xs text-amber-400 font-bold">★ {d.rating}</span>
+                      <p className="text-xs opacity-75 leading-relaxed">
+                        En cada servicio de <strong className="text-white">Viaje en Moto</strong> o
+                        entrega local en Acámbaro, el repartidor conserva el{" "}
+                        <strong className="text-white">85%</strong> de la tarifa y propinas. La
+                        plataforma retiene solo el <strong className="text-white">15%</strong> para
+                        mantenimiento y soporte técnico.
+                      </p>
+                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-1">
+                        <p className="font-bold text-amber-400">
+                          🎁 Bono Semanal de Productividad:
+                        </p>
+                        <p className="opacity-80">
+                          Completa <strong className="text-white">25 viajes o pedidos</strong> en la
+                          semana y obtén un bono extra directo de{" "}
+                          <strong className="text-emerald-400">$200 MXN</strong> acreditado a tu
+                          billetera los lunes. (Progreso actual: 18/25).
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() => setIsCommissionConfigOpen(true)}
+                        className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 shadow-md"
+                      >
+                        <Percent className="w-4 h-4" /> Configuración y Simulador de Ganancias Netas
+                      </button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-xs opacity-80">
-                      <div>
-                        📞 Tel: <strong className="text-white">{d.phone}</strong>
+                    {/* Security & Verification status for this driver */}
+                    <div
+                      className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-4 rounded-2xl border space-y-3`}
+                    >
+                      <h4 className="font-bold text-sm flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-emerald-400" /> Verificación de
+                        Seguridad y INE
+                      </h4>
+                      <div className="grid grid-cols-2 gap-2 text-xs opacity-80">
+                        <div>
+                          Teléfono: <strong className="text-white">{currentDriver.phone}</strong>
+                        </div>
+                        <div>
+                          Vehículo: <strong className="text-white">{currentDriver.vehicle}</strong>
+                        </div>
+                        <div>
+                          INE: <strong className="text-white font-mono">{currentDriver.ine}</strong>
+                        </div>
+                        <div>
+                          Placas:{" "}
+                          <strong className="text-white font-mono">{currentDriver.plate}</strong>
+                        </div>
                       </div>
-                      <div>
-                        🚗 Vehículo: <strong className="text-white">{d.vehicle}</strong>
-                      </div>
-                      <div>
-                        🆔 INE: <strong className="text-white font-mono">{d.ine}</strong>
-                      </div>
-                      <div>
-                        🏷️ Placas: <strong className="text-white font-mono">{d.plate}</strong>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-neutral-800 text-xs">
-                      <span className="opacity-60">Control de seguridad</span>
-                      <div className="flex items-center gap-2">
-                        {d.status !== "aprobado" && (
+                      <div className="flex justify-between items-center pt-2 border-t border-neutral-800 text-xs">
+                        <span className="text-emerald-400 font-bold">✓ Verificado y Seguro</span>
+                        {currentDriver.status !== "aprobado" && (
                           <button
-                            onClick={() => updateDriverStatus(d.id, "aprobado")}
-                            className="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-bold text-[11px] flex items-center gap-1 hover:bg-emerald-700"
+                            onClick={() => updateDriverStatus(currentDriver.id, "aprobado")}
+                            className="bg-emerald-600 text-white px-3 py-1 rounded-lg font-bold"
                           >
-                            <CheckCircle className="w-3.5 h-3.5" /> Aprobar
-                          </button>
-                        )}
-                        {d.status !== "suspendido" && (
-                          <button
-                            onClick={() => updateDriverStatus(d.id, "suspendido")}
-                            className="bg-rose-600 text-white px-2.5 py-1 rounded-lg font-bold text-[11px] flex items-center gap-1 hover:bg-rose-700"
-                          >
-                            <XCircle className="w-3.5 h-3.5" /> Suspender
+                            Aprobar Chofer
                           </button>
                         )}
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })()}
             </div>
           )}
 
@@ -1375,6 +1579,62 @@ export function AcambaroGoApp() {
             </div>
           )}
         </div>
+
+        {/* Rating Modal */}
+        {ratingModalOrder && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800 text-white" : "bg-white border-slate-200 text-slate-900"} w-full max-w-md rounded-3xl border shadow-2xl p-6 space-y-4 animate-in fade-in`}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <Star className="w-5 h-5 text-amber-400 fill-amber-400" /> Calificar Viaje #
+                  {ratingModalOrder.id}
+                </h3>
+                <button
+                  onClick={() => setRatingModalOrder(null)}
+                  className="w-8 h-8 rounded-full bg-neutral-800 text-white flex items-center justify-center text-xs"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <p className="text-xs opacity-75">
+                ¿Cómo estuvo tu experiencia con {ratingModalOrder.driver}?
+              </p>
+
+              <div className="flex justify-center gap-3 py-2">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSelectedStars(s)}
+                    className="p-1 focus:outline-none"
+                  >
+                    <Star
+                      className={`w-8 h-8 ${s <= selectedStars ? "text-amber-400 fill-amber-400" : "text-neutral-600"}`}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <textarea
+                rows={3}
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                placeholder="Escribe un comentario opcional..."
+                className="w-full p-3 rounded-xl bg-neutral-800 text-white text-xs border border-neutral-700 outline-none"
+              />
+
+              <button
+                onClick={() => submitRating(ratingModalOrder.id, selectedStars, reviewText)}
+                className="w-full bg-amber-400 text-black font-extrabold py-3 rounded-2xl hover:bg-amber-300 transition-colors shadow-lg text-sm"
+              >
+                Enviar Calificación
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Floating Cart Checkout Bar */}
         {cartCount > 0 && (
@@ -1523,7 +1783,9 @@ export function AcambaroGoApp() {
                     <label className="block font-semibold mb-1 opacity-85">Vehículo *</label>
                     <select
                       value={newDriverVehicle}
-                      onChange={(e) => setNewDriverVehicle(e.target.value as any)}
+                      onChange={(e) =>
+                        setNewDriverVehicle(e.target.value as "Moto" | "Bicicleta" | "Automóvil")
+                      }
                       className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 outline-none"
                     >
                       <option value="Moto">Moto</option>
@@ -1563,6 +1825,122 @@ export function AcambaroGoApp() {
                   Enviar Documentos para Validación
                 </button>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Commission Configuration & Net Earnings Simulator Modal */}
+        {isCommissionConfigOpen && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800 text-white" : "bg-white border-slate-200 text-slate-900"} w-full max-w-lg rounded-3xl border shadow-2xl p-6 space-y-5 animate-in fade-in max-h-[90vh] overflow-y-auto`}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <Percent className="w-5 h-5 text-amber-400" /> Configuración de Comisiones e
+                  Incentivos
+                </h3>
+                <button
+                  onClick={() => setIsCommissionConfigOpen(false)}
+                  className="w-8 h-8 rounded-full bg-neutral-800 text-white flex items-center justify-center text-xs"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="space-y-4 text-xs">
+                {/* Commission Breakdown Section */}
+                <div className="p-4 rounded-2xl bg-neutral-800/60 border border-neutral-700 space-y-2">
+                  <h4 className="font-bold text-sm text-emerald-400">
+                    📊 Esquema de Reparto Acámbaro 2 Go
+                  </h4>
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800">
+                      <p className="opacity-70">Viajes en Moto (DiDi Style)</p>
+                      <p className="text-base font-black text-emerald-400 mt-1">
+                        85% Chofer / 15% App
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800">
+                      <p className="opacity-70">Entregas de Comida & Mandados</p>
+                      <p className="text-base font-black text-amber-400 mt-1">
+                        90% Chofer / 10% App
+                      </p>
+                    </div>
+                  </div>
+                  <p className="opacity-70 pt-1">
+                    Las propinas de los clientes se abonan al{" "}
+                    <strong className="text-white">100%</strong> al repartidor sin deducción de
+                    comisión.
+                  </p>
+                </div>
+
+                {/* Daily Incentives Section */}
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 to-orange-500/15 border border-amber-500/30 space-y-3">
+                  <h4 className="font-bold text-sm text-amber-400 flex items-center gap-1.5">
+                    <Zap className="w-4 h-4" /> Incentivos Diarios & Bonos Activos
+                  </h4>
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center bg-neutral-900/60 p-2.5 rounded-xl">
+                      <span>⏰ Bono Hora Pico (7:00 AM - 10:00 AM)</span>
+                      <strong className="text-emerald-400">+$15 MXN / viaje</strong>
+                    </div>
+                    <div className="flex justify-between items-center bg-neutral-900/60 p-2.5 rounded-xl">
+                      <span>🎯 Meta Diaria (8 viajes completados)</span>
+                      <strong className="text-amber-400">+$120 MXN extra</strong>
+                    </div>
+                    <div className="flex justify-between items-center bg-neutral-900/60 p-2.5 rounded-xl">
+                      <span>🌟 Bono Fin de Semana (Vie - Dom)</span>
+                      <strong className="text-blue-400">+15% en tarifas</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Interactive Net Earnings Simulator */}
+                <div className="p-4 rounded-2xl bg-neutral-800/60 border border-neutral-700 space-y-3">
+                  <h4 className="font-bold text-sm text-white flex items-center gap-1.5">
+                    <Wallet className="w-4 h-4 text-emerald-400" /> Simulador de Ganancias Netas por
+                    Viaje
+                  </h4>
+                  <div>
+                    <label className="block opacity-75 mb-1">
+                      Tarifa bruta estimada del viaje (MXN):
+                    </label>
+                    <input
+                      type="number"
+                      value={simulatedFare}
+                      onChange={(e) => setSimulatedFare(e.target.value)}
+                      className="w-full p-2.5 rounded-xl bg-neutral-900 text-white border border-neutral-700 font-bold text-sm outline-none"
+                    />
+                  </div>
+                  {(() => {
+                    const gross = parseFloat(simulatedFare) || 0;
+                    const commission = Math.round(gross * 0.15 * 100) / 100;
+                    const net = Math.round((gross - commission) * 100) / 100;
+                    return (
+                      <div className="grid grid-cols-2 gap-3 pt-2">
+                        <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800">
+                          <p className="opacity-60 text-[10px]">Comisión Plataforma (15%)</p>
+                          <p className="text-base font-bold text-rose-400">-${commission} MXN</p>
+                        </div>
+                        <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30">
+                          <p className="opacity-75 text-[10px] text-emerald-300">
+                            Tu Ganancia Neta
+                          </p>
+                          <p className="text-lg font-black text-emerald-400">${net} MXN</p>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <button
+                  onClick={() => setIsCommissionConfigOpen(false)}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-2xl transition-colors shadow-lg text-sm mt-2"
+                >
+                  Entendido y Guardar Configuración
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1691,7 +2069,7 @@ export function AcambaroGoApp() {
                 setActiveTab("pedidos");
                 setSelectedLocal(null);
               }}
-              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[9px] font-bold transition-all ${
+              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[8px] font-bold transition-all ${
                 activeTab === "pedidos" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
               }`}
             >
@@ -1700,7 +2078,7 @@ export function AcambaroGoApp() {
             </button>
             <button
               onClick={() => setActiveTab("moto")}
-              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[9px] font-bold transition-all ${
+              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[8px] font-bold transition-all ${
                 activeTab === "moto" ? "bg-emerald-500 text-black shadow-md" : "hover:text-white"
               }`}
             >
@@ -1708,17 +2086,17 @@ export function AcambaroGoApp() {
               <span>Moto</span>
             </button>
             <button
-              onClick={() => setActiveTab("mapa")}
-              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[9px] font-bold transition-all ${
-                activeTab === "mapa" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
+              onClick={() => setActiveTab("historial")}
+              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[8px] font-bold transition-all ${
+                activeTab === "historial" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
               }`}
             >
-              <MapIcon className="w-3 h-3" />
-              <span>GPS</span>
+              <History className="w-3 h-3" />
+              <span>Historial</span>
             </button>
             <button
               onClick={() => setActiveTab("wallet")}
-              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[9px] font-bold transition-all ${
+              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[8px] font-bold transition-all ${
                 activeTab === "wallet" ? "bg-amber-400 text-black shadow-md" : "hover:text-white"
               }`}
             >
@@ -1727,7 +2105,7 @@ export function AcambaroGoApp() {
             </button>
             <button
               onClick={() => setActiveTab("repartidores")}
-              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[9px] font-bold transition-all ${
+              className={`flex-1 py-2 rounded-full flex flex-col items-center justify-center text-[8px] font-bold transition-all ${
                 activeTab === "repartidores"
                   ? "bg-amber-400 text-black shadow-md"
                   : "hover:text-white"
