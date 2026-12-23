@@ -309,6 +309,10 @@ export function AcambaroGoApp() {
   const [dashboardDriverId, setDashboardDriverId] = useState("chuy");
   const [isCommissionConfigOpen, setIsCommissionConfigOpen] = useState(false);
   const [simulatedFare, setSimulatedFare] = useState("65");
+  const [isMonetizationModalOpen, setIsMonetizationModalOpen] = useState(false);
+  const [simulatedMonthlyOrders, setSimulatedMonthlyOrders] = useState("500");
+  const [simulatedMonthlyMoto, setSimulatedMonthlyMoto] = useState("600");
+  const [scratchCardRevealed, setScratchCardRevealed] = useState(false);
 
   // Store dashboard
   const [dashboardStoreId, setDashboardStoreId] = useState("tacos");
@@ -1022,84 +1026,80 @@ export function AcambaroGoApp() {
             </div>
           )}
 
-          {/* Tab: Viaje en Moto */}
+          {/* Tab: Viaje en Moto - Próximamente */}
           {activeTab === "moto" && (
             <div className="space-y-5">
-              <div className="bg-gradient-to-r from-emerald-600/20 to-teal-600/20 p-5 rounded-3xl border border-emerald-500/30 space-y-2">
-                <span className="bg-emerald-500 text-black text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
-                  DiDi Moto Acámbaro
+              <div className="bg-gradient-to-r from-emerald-600/20 to-teal-600/20 p-6 rounded-3xl border border-emerald-500/30 space-y-3 text-center">
+                <span className="bg-amber-400 text-black text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-wider">
+                  Próximamente en Acámbaro Go
                 </span>
-                <h2 className="text-2xl font-black">Solicita tu Viaje en Moto 🛵</h2>
-                <p className="text-xs opacity-80">
-                  Selecciona origen y destino en Acámbaro. Tarifa calculada al instante, con casco y
-                  seguro incluidos.
+                <h2 className="text-2xl font-black">Viajes en Moto-Taxi y Membresía Plus 🛵👑</h2>
+                <p className="text-xs opacity-80 leading-relaxed max-w-sm mx-auto">
+                  Muy pronto podrás solicitar traslados rápidos y seguros en moto por todo Acámbaro
+                  con choferes verificados e INE, además de los beneficios exclusivos de nuestra
+                  Membresía Plus.
                 </p>
               </div>
 
-              <div className="h-40 rounded-2xl bg-neutral-950 border border-neutral-800 relative overflow-hidden flex items-center justify-center">
-                <div className="absolute inset-0 opacity-25 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:20px_20px]"></div>
-                <div className="absolute flex flex-col items-center gap-1 text-emerald-400 text-xs font-bold animate-pulse">
-                  <Compass className="w-8 h-8 animate-spin" />
-                  <span>GPS Acámbaro Activo</span>
+              <div
+                className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-6 rounded-3xl border space-y-4 text-xs`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-neutral-800/60 border border-neutral-700">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold flex-shrink-0">
+                      🛵
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm text-white">Moto-Taxi Seguro en Acámbaro</h4>
+                      <p className="opacity-75 mt-0.5">
+                        Llega a cualquier colonia o al centro en minutos. Tarifas justas por zona,
+                        cascos limpios y la seguridad de viajar con personal verificado.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-neutral-800/60 border border-neutral-700">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold flex-shrink-0">
+                      👑
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm text-white">Membresía Acámbaro Go Plus</h4>
+                      <p className="opacity-75 mt-0.5">
+                        Envíos ilimitados bonificados, prioridad en horas pico y descuentos
+                        exclusivos en tus taquerías y fondas favoritas.
+                      </p>
+                    </div>
+                  </div>
                 </div>
-                <div className="absolute bottom-2 left-2 bg-neutral-900/90 px-2.5 py-1 rounded-lg text-[10px] border border-neutral-800">
-                  📍 Zona Centro & Colonias Conectadas
+
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-3 text-center">
+                  <p className="font-bold text-amber-400">
+                    ¿Quieres ser de los primeros en probarlo?
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      alert(
+                        "¡Gracias! Te avisaremos por WhatsApp en cuanto lancemos oficialmente Moto-Taxi y Plus.",
+                      );
+                    }}
+                    className="flex gap-2"
+                  >
+                    <input
+                      type="text"
+                      required
+                      placeholder="Tu WhatsApp (ej. 417 123 4567)"
+                      className="flex-1 p-2.5 rounded-xl bg-neutral-900 text-white border border-neutral-700 outline-none text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="bg-amber-400 text-black font-extrabold px-4 py-2.5 rounded-xl text-xs hover:bg-amber-300 transition-colors"
+                    >
+                      Avísame
+                    </button>
+                  </form>
                 </div>
               </div>
-
-              <form
-                onSubmit={handleMotoRideSubmit}
-                className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-5 rounded-3xl border space-y-4`}
-              >
-                <div>
-                  <label className="block text-xs font-semibold mb-1 opacity-80">
-                    Punto de Origen (Recogida)
-                  </label>
-                  <select
-                    value={motoOrigin}
-                    onChange={(e) => setMotoOrigin(e.target.value)}
-                    className="w-full p-3 rounded-xl bg-neutral-800 text-white text-xs border border-neutral-700 outline-none font-medium"
-                  >
-                    {ACAMBARO_ZONES.map((z) => (
-                      <option key={z.name} value={z.name}>
-                        {z.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold mb-1 opacity-80">
-                    Punto de Destino
-                  </label>
-                  <select
-                    value={motoDest}
-                    onChange={(e) => setMotoDest(e.target.value)}
-                    className="w-full p-3 rounded-xl bg-neutral-800 text-white text-xs border border-neutral-700 outline-none font-medium"
-                  >
-                    {ACAMBARO_ZONES.map((z) => (
-                      <option key={z.name} value={z.name}>
-                        {z.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="bg-neutral-950 p-4 rounded-2xl border border-neutral-800 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs opacity-60">Tarifa estimada por distancia:</p>
-                    <p className="text-[10px] text-emerald-400">⚡ Chofer más cercano asignado</p>
-                  </div>
-                  <span className="text-xl font-black text-amber-400">${motoFare} MXN</span>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full bg-emerald-600 text-white font-extrabold py-3.5 rounded-2xl hover:bg-emerald-700 transition-colors shadow-lg text-sm flex items-center justify-center gap-2"
-                >
-                  <Bike className="w-4 h-4" /> Pedir Viaje en Moto Ahora
-                </button>
-              </form>
             </div>
           )}
 
@@ -1136,6 +1136,25 @@ export function AcambaroGoApp() {
                       : `Entrega: ${activeOrder?.address}`}
                   </p>
                 </div>
+
+                <div className="flex gap-2">
+                  <a
+                    href="https://waze.com/ul"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-3 rounded-xl text-center text-xs flex items-center justify-center gap-1.5 transition-colors shadow-md"
+                  >
+                    🧭 Abrir en Waze
+                  </a>
+                  <a
+                    href="https://maps.google.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl text-center text-xs flex items-center justify-center gap-1.5 transition-colors shadow-md"
+                  >
+                    🗺️ Google Maps
+                  </a>
+                </div>
               </div>
             </div>
           )}
@@ -1159,6 +1178,25 @@ export function AcambaroGoApp() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Monetization & Revenue Model Banner */}
+              <div className="bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/30 p-4 rounded-2xl flex items-center justify-between">
+                <div className="space-y-1">
+                  <span className="text-[10px] bg-amber-500 text-black font-black px-2 py-0.5 rounded-full uppercase">
+                    Estrategia de Ingresos
+                  </span>
+                  <h4 className="font-bold text-sm">¿Cómo genera ganancias Acámbaro 2 Go?</h4>
+                  <p className="text-xs opacity-75">
+                    Configura comisiones y proyecta ingresos mensuales.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsMonetizationModalOpen(true)}
+                  className="bg-amber-400 hover:bg-amber-300 text-black font-extrabold px-3.5 py-2.5 rounded-xl text-xs shadow-md whitespace-nowrap flex items-center gap-1.5"
+                >
+                  <TrendingUp className="w-4 h-4" /> Ver Modelo
+                </button>
               </div>
 
               {/* Incoming Orders Alert Banner */}
@@ -1307,6 +1345,52 @@ export function AcambaroGoApp() {
                 >
                   Retirar Saldo Disponible
                 </button>
+              </div>
+
+              {/* Scratch Card Digital Coupon Widget */}
+              <div
+                className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800" : "bg-white border-slate-200 shadow-sm"} p-5 rounded-3xl border space-y-3`}
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">
+                      Promoción Especial
+                    </span>
+                    <h3 className="font-bold text-sm">Rasca y Gana Cupones Acámbaro Go</h3>
+                  </div>
+                  <Sparkles className="w-5 h-5 text-amber-400" />
+                </div>
+                <p className="text-xs opacity-75">
+                  ¡Descubre descuentos exclusivos en taquerías y fondas locales para horas de menor
+                  afluencia!
+                </p>
+
+                <div
+                  onClick={() => setScratchCardRevealed(true)}
+                  className={`p-5 rounded-2xl text-center cursor-pointer transition-all border ${
+                    scratchCardRevealed
+                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-400"
+                      : "bg-gradient-to-r from-amber-500 to-orange-500 text-black font-extrabold shadow-lg hover:scale-[1.02]"
+                  }`}
+                >
+                  {scratchCardRevealed ? (
+                    <div className="space-y-1">
+                      <p className="text-sm font-black">
+                        ¡Felicidades! Ganaste $30 MXN de descuento
+                      </p>
+                      <p className="text-[10px] font-mono text-white bg-black/40 py-1 px-2 rounded-lg inline-block">
+                        Código: ACAMBAROGO30 (Válido en cualquier pedido)
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      <p className="text-base">🎟️ ¡Toca aquí para rascar tu cupón sorpresa!</p>
+                      <p className="text-[10px] opacity-80 font-normal">
+                        Garantizado en tu primera consulta del día
+                      </p>
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-3">
@@ -1939,6 +2023,145 @@ export function AcambaroGoApp() {
                   className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-2xl transition-colors shadow-lg text-sm mt-2"
                 >
                   Entendido y Guardar Configuración
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Monetization Strategy & Revenue Projection Modal */}
+        {isMonetizationModalOpen && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`${theme === "dark" ? "bg-neutral-900 border-neutral-800 text-white" : "bg-white border-slate-200 text-slate-900"} w-full max-w-lg rounded-3xl border shadow-2xl p-6 space-y-5 animate-in fade-in max-h-[90vh] overflow-y-auto`}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-lg flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-amber-400" /> Modelo de Ganancias y
+                  Monetización
+                </h3>
+                <button
+                  onClick={() => setIsMonetizationModalOpen(false)}
+                  className="w-8 h-8 rounded-full bg-neutral-800 text-white flex items-center justify-center text-xs"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="space-y-4 text-xs">
+                {/* Core Revenue Streams */}
+                <div className="p-4 rounded-2xl bg-neutral-800/60 border border-neutral-700 space-y-3">
+                  <h4 className="font-bold text-sm text-amber-400">
+                    💡 Modelo Sostenible para Acámbaro Go (Sin Espantar Locales)
+                  </h4>
+                  <div className="space-y-2.5">
+                    <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 space-y-1">
+                      <div className="flex justify-between font-bold text-white">
+                        <span>1. Plan Básico para Locales</span>
+                        <span className="text-emerald-400">0% Comisión</span>
+                      </div>
+                      <p className="opacity-70">
+                        El local recibe el 100% de su venta y mantiene su precio de mostrador. Cero
+                        fricción para afiliar taquerías, fondas y tienditas rápidamente.
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 space-y-1">
+                      <div className="flex justify-between font-bold text-white">
+                        <span>2. Envío por Zona + Cuota Fija de Servicio</span>
+                        <span className="text-emerald-400">$25-$35 Envío / $5-$8 Servicio</span>
+                      </div>
+                      <p className="opacity-70">
+                        El usuario paga el costo de envío (que cubre al repartidor + $5-$8 de margen
+                        de plataforma) y una pequeña cuota fija de servicio por pedido.
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 space-y-1">
+                      <div className="flex justify-between font-bold text-white">
+                        <span>3. Plan Socio Opcional para Locales</span>
+                        <span className="text-amber-400">$199 - $349 MXN / mes</span>
+                      </div>
+                      <p className="opacity-70">
+                        Para negocios con gran volumen: menú completo, botón de promociones,
+                        analíticas y mejor posicionamiento en la app.
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 space-y-1">
+                      <div className="flex justify-between font-bold text-white">
+                        <span>4. Publicidad Semanal y Moto-Taxi Ajustada</span>
+                        <span className="text-blue-400">Impulsos $100-$200 / Cuota fija</span>
+                      </div>
+                      <p className="opacity-70">
+                        Promociones semanales (comida del día) y cobro justo por viaje en moto-taxi
+                        para retener conductores.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Revenue Projection Simulator */}
+                <div className="p-4 rounded-2xl bg-gradient-to-br from-neutral-900 to-neutral-950 border border-amber-500/30 space-y-3">
+                  <h4 className="font-bold text-sm text-emerald-400 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-amber-400" /> Simulador de Ingresos Mensuales
+                    de la App
+                  </h4>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block opacity-75 mb-1">Pedidos de Comida / mes:</label>
+                      <input
+                        type="number"
+                        value={simulatedMonthlyOrders}
+                        onChange={(e) => setSimulatedMonthlyOrders(e.target.value)}
+                        className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 font-bold outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block opacity-75 mb-1">Viajes en Moto / mes:</label>
+                      <input
+                        type="number"
+                        value={simulatedMonthlyMoto}
+                        onChange={(e) => setSimulatedMonthlyMoto(e.target.value)}
+                        className="w-full p-2.5 rounded-xl bg-neutral-800 text-white border border-neutral-700 font-bold outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const ordersCount = parseInt(simulatedMonthlyOrders) || 0;
+                    const motoCount = parseInt(simulatedMonthlyMoto) || 0;
+                    // Avg order $180 * 12% commission = ~$21.6 per order
+                    const ordersRevenue = ordersCount * 21.6;
+                    // Avg moto fare $50 * 15% commission = ~$7.5 per trip
+                    const motoRevenue = motoCount * 7.5;
+                    const adsRevenue = 5 * 500; // 5 sponsored stores
+                    const totalMonthly = Math.round(ordersRevenue + motoRevenue + adsRevenue);
+
+                    return (
+                      <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 space-y-2 text-center">
+                        <p className="text-xs opacity-75 text-emerald-300">
+                          Ingresos Mensuales Proyectados para la App
+                        </p>
+                        <p className="text-3xl font-black text-emerald-400">
+                          ${totalMonthly.toLocaleString()}{" "}
+                          <span className="text-xs font-normal">MXN / mes</span>
+                        </p>
+                        <div className="flex justify-around text-[10px] opacity-75 pt-1 border-t border-emerald-500/20">
+                          <span>Comidas: ${Math.round(ordersRevenue).toLocaleString()}</span>
+                          <span>Motos: ${Math.round(motoRevenue).toLocaleString()}</span>
+                          <span>Publicidad: ${adsRevenue}</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <button
+                  onClick={() => setIsMonetizationModalOpen(false)}
+                  className="w-full bg-amber-400 hover:bg-amber-300 text-black font-extrabold py-3 rounded-2xl transition-colors shadow-lg text-sm mt-2"
+                >
+                  Guardar y Cerrar
                 </button>
               </div>
             </div>
